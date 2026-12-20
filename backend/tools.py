@@ -3,7 +3,7 @@
 设计约定：
 1. 所有函数不访问网络，不依赖数据库，返回纯字典，便于演示时打印真实参数与返回值。
 2. 每个函数都有 fail 参数，可人为制造失败，用于演示异常分支（对应需求 FR-13 与 NFR-06）。
-3. 结果确定性：同一输入两次调用结果一致，保证录屏可复现。
+3. 结果确定性：同一输入两次调用结果一致，保证演示与测试可复现。
 """
 
 from datetime import date, datetime, timedelta
@@ -263,6 +263,6 @@ def match_dept(text):
 
 
 def dump_trace():
-    """打印工具调用轨迹，供录屏时展示真实参数与返回。"""
+    """打印工具调用轨迹，展示真实参数与返回，供追溯与复现。"""
     for i, t in enumerate(TRACE_LOG, 1):
         print(f"  [{i}] {t['at']} {t['tool']}({t['params']}) -> {t['result']}")

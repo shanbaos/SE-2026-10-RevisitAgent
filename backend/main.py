@@ -1,6 +1,6 @@
 """演示入口：两种模式
 
-    python main.py demo      # 脚本化演示，不用手打，用于录屏
+    python main.py demo      # 脚本化演示，不用手打，输出可存档为运行日志
     python main.py chat      # 手动对话，自己输入
 
 演示内容覆盖：口语理解、逐项补全、计划展示、无号源推荐、日程冲突改期、
@@ -74,7 +74,7 @@ def converse(ag, first_text):
 
     ag.run()
 
-    print("\n—— 工具调用轨迹（录屏时请把这一段拍进去）——")
+    print("\n—— 工具调用轨迹（真实入参与返回，作为可追溯证据）——")
     tools.dump_trace()
 
 
