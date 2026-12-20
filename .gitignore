@@ -3,3 +3,8 @@
 .idea/
 .vscode/
 *.log
+
+# 导出包不进仓库
+*.zip
+*.docx
+~$*
