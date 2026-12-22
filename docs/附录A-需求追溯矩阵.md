@@ -8,19 +8,19 @@
 
 | 需求 | 来源 | 设计位置 | 实现位置 | 测试用例 | 状态 | 证据 |
 |---|---|---|---|---|---|---|
-| FR-01 需求受理 | 1.3 / UC-01 | 2.2 功能模块设计＋2.5 输入区 | `agent.py` `understand()` | TC-01、TC-02、TC-02a | 待核验 | 待补 |
-| FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-03、TC-04 | 待核验 | 待补 |
-| FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-05 | 待核验 | 待补 |
-| FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()` | TC-06 | 待核验 | 待补 |
-| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-07 | 待核验 | 待补 |
-| FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-08、TC-09 | 待核验 | 待补 |
-| FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-10 | 待核验 | 待补 |
-| FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-11 | 待核验 | 待补 |
-| FR-09 出发时间测算 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | TC-10 | 待核验 | 待补 |
-| FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-12 | 待核验 | 待补 |
-| FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | TC-12 | 待核验 | 待补 |
-| FR-12 事项卡片 | 1.3 / UC-03 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-13 | 待核验 | 待补 |
-| FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-14 | 待核验 | 待补 |
+| FR-01 需求受理 | 1.3 / UC-01 | 2.2 功能模块设计＋2.5 输入区 | `agent.py` `understand()` | TC-01（三种输入方式待补） | 通过 | `tests/artifacts/TC-01.txt` |
+| FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-02、TC-03 | 通过 | `tests/artifacts/TC-02.txt`、`TC-03.txt` |
+| FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
+| FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()` | TC-04（仅跳过提醒，改约未测） | 待核验 | `tests/artifacts/TC-04.txt` |
+| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05 | 通过 | `tests/artifacts/TC-05.txt` |
+| FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08 | 通过 | `tests/artifacts/TC-07.txt`、`TC-08.txt` |
+| FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | 待补 | 待核验 | 待补 |
+| FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06 | 通过 | `tests/artifacts/TC-06.txt` |
+| FR-09 出发时间测算 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | 待补 | 待核验 | 待补 |
+| FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 不通过（BUG-002 提醒时刻写死） | `tests/artifacts/TC-09.txt` |
+| FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | 待补 | 待核验 | 待补 |
+| FR-12 事项卡片 | 1.3 / UC-03 | 2.5 用户界面设计 | `agent.py` `_card()` | 待补 | 待核验 | 待补 |
+| FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-10 | 通过 | `tests/artifacts/TC-10.txt` |
 
 ## 二、非功能需求追溯（NFR-01～NFR-10）
 
@@ -60,4 +60,5 @@
 | 日期 | 版本 | 改动 | 人 |
 |---|---|---|---|
 | 2026-12-20 | v0.1 | 初稿，13条FR＋10条NFR框架 | A |
-| 2026-12-21 | v0.2 | 语音需求口径调整为模拟语音输入，同步NFR-03名称、FR-01测试用例与D的TC-01~TC-10 | A |
+| 2026-12-21 | v0.2 | 语音需求口径调整为模拟语音输入，同步NFR-03名称与FR-01设计位置（输入区） | A |
+| 2026-12-23 | v0.3 | 功能需求测试用例列改用D实际交付的TC-01~TC-10编号，回填状态与证据；FR-07/09/11/12无独立用例标待补 | A |
