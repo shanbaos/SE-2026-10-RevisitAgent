@@ -1,0 +1,22 @@
+# NFT-08 调用可追溯
+
+方法：跑一次完整办理，取 TRACE_LOG 的全部记录，核对 NFR-08 要求的六个字段。
+
+| 要求字段 | 是否具备 |
+|---|---|
+| tool | 具备 |
+| params | 具备 |
+| result | 具备 |
+| cost_ms | 缺失 |
+| user_text | 缺失 |
+| session_id | 缺失 |
+
+实测字段集合：['at', 'params', 'result', 'tool']
+日志条数：11；可完整重放调用顺序：是（按 `at` 与追加顺序）
+
+结论：缺 cost_ms、user_text、session_id，不达标
+
+—— 前 3 条原始记录 ——
+{'tool': 'appointment_search', 'params': {'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}, 'result': {'ok': True, 'available': False, 'slots': []}, 'at': '00:32:09'}
+{'tool': 'appointment_search', 'params': {'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}, 'result': {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}, 'at': '00:32:09'}
+{'tool': 'appointment_search', 'params': {'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}, 'result': {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}, 'at': '00:32:09'}
