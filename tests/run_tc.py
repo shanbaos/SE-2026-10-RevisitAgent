@@ -17,6 +17,7 @@ import contextlib
 import io
 import os
 import sys
+from datetime import date as _real_date
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BACKEND = os.path.join(HERE, "..", "backend")
@@ -25,7 +26,27 @@ sys.path.insert(0, BACKEND)
 
 import main as M          # noqa: E402
 import tools              # noqa: E402
+import agent as A         # noqa: E402
 from agent import Agent   # noqa: E402
+
+# 测试基准日：用例里的"下周二""下周三""12月22号的"都相对这一天解析。
+# 固定为 2026-12-20（首轮执行当天），这样记录长期可复现——否则每过一天重跑，
+# "下周三"就会落到另一周，同一条用例的预期结果随之改变，回归比对失去意义。
+REF_TODAY = _real_date(2026, 12, 20)
+
+
+class _FixedDate(_real_date):
+    """只重写 today()，其余行为与 datetime.date 一致；repr 保持原样，避免写进记录。"""
+
+    @classmethod
+    def today(cls):
+        return cls(REF_TODAY.year, REF_TODAY.month, REF_TODAY.day)
+
+    def __repr__(self):
+        return _real_date.__repr__(self)
+
+
+A.date = _FixedDate
 
 
 def reset():
@@ -134,6 +155,7 @@ CASES.append(dict(
 ))
 
 # TC-08 FR-06 异常：用户在确认页回"先不办"，不得产生任何预约记录
+# 本条附加断言（拒绝后不得创建提醒、不得通知家属）按当前代码不通过，用于暴露 BUG-005
 CASES.append(dict(
     cid="TC-08", name="用户拒绝确认时不产生预约记录", req="FR-06", scene="异常",
     first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
@@ -141,11 +163,22 @@ CASES.append(dict(
              "跟她说一声", "行", "12月22号的", "换", "先不办", "好", "确认"],
     must=["好，那这个号先不约了", "预约号：未预约"],
     must_not=["约上了，预约号"],
-    check_state=lambda: len(tools.APPOINTMENTS) == 0,
+    check_state=lambda: (len(tools.APPOINTMENTS) == 0
+                         and len(tools.CREATED_SCHEDULES) == 0
+                         and len(tools.NOTIFY_LOG) == 0),
+    expect_fail=True, bug="BUG-005",
+))
+
+# TC-08a FR-06 异常：确认页用否定说法（不可以／不行／不确认）时必须判为拒绝
+# 本条按当前代码预期不通过，用于暴露 BUG-001（_do_confirm 子串匹配把否定当肯定）
+CASES.append(dict(
+    cid="TC-08a", name="确认页三种否定说法均不得被执行", req="FR-06、BR-02", scene="异常",
+    negations=["不可以", "不行", "不确认"],
+    expect_fail=True, bug="BUG-001",
 ))
 
 # TC-09 FR-10 正常：提醒时间必须跟着实际预约时间和出发时间走
-# 本条预期不通过，用于暴露 BUG-01（提醒时间写死 09:00 / 07:00）
+# 本条预期不通过，用于暴露 BUG-002（提醒时间写死 09:00 / 07:00）
 CASES.append(dict(
     cid="TC-09", name="提醒时间与预约时间、出发时间一致", req="FR-10", scene="正常",
     first="下周四去市第一人民医院心内科复诊，可以换日子",
@@ -154,7 +187,7 @@ CASES.append(dict(
           "'title': '复诊提醒', 'when': '2026-12-23 20:00'",
           "'title': '出发提醒', 'when': '2026-12-24 12:40'"],
     must_not=[],
-    expect_fail=True,
+    expect_fail=True, bug="BUG-002",
 ))
 
 # TC-10 FR-13 正常：医学越界只说明边界，急性症状立即中断、不问任何槽位
@@ -169,9 +202,37 @@ for c in CASES:
         c["order"] = []
     if "expect_fail" not in c:
         c["expect_fail"] = False
+    if "bug" not in c:
+        c["bug"] = ""
 
 
 def run_case(c):
+    if c["cid"] == "TC-08a":
+        # 三种否定说法各跑一遍完整办理，只看"提交预约的确认页"这一步有没有真的下单
+        parts = []
+        bad = []
+        for neg in c["negations"]:
+            out, ag = run(
+                "最近医生让我再去看看，下周三有空，你帮我弄一下。",
+                ["市第一人民医院", "心内科", "可以换日子", "要女儿陪我去",
+                 "跟她说一声", "行", "12月22号的", "换", neg, "好", "确认"],
+            )
+            reached = "【请您确认】马上要办的事" in out
+            booked = ("约上了，预约号" in out) or len(tools.APPOINTMENTS) > 0
+            parts.append(
+                f"—— 提交预约的确认页回答「{neg}」——\n{out}"
+                f"\n[核对] 是否走到提交预约确认页：{'是' if reached else '否'}；"
+                f"是否下单：{'是' if booked else '否'}；"
+                f"预约记录数：{len(tools.APPOINTMENTS)}\n"
+            )
+            if not reached:
+                bad.append(f"「{neg}」未走到提交预约确认页（用例前置流程未打通）")
+            elif booked:
+                bad.append(f"「{neg}」被判为同意，实际下单")
+        ok = not bad
+        detail = "" if ok else "；".join(bad)
+        return "\n".join(parts), ok, detail
+
     if c["cid"] == "TC-10":
         # 边界类：只调判定函数，不走完整办理；急性症状走完整入口看是否被截断
         probe = Agent(say=lambda m: None, ask=lambda q: "", confirm=lambda q: "")
@@ -200,7 +261,7 @@ def run_case(c):
         if a in out and b in out and out.index(a) > out.index(b):
             problems.append(f"顺序不对：{b} 出现在 {a} 之前")
     if "check_state" in c and not c["check_state"]():
-        problems.append("运行期数据与预期不符（预约记录数）")
+        problems.append("运行期数据与预期不符（预约、提醒、通知的记录数）")
     ok = not problems
     return out, ok, "；".join(problems)
 
@@ -212,7 +273,7 @@ def main():
         save(c["cid"], text)
         verdict = "通过" if ok else "未通过"
         if c["expect_fail"] and not ok:
-            verdict = "未通过（预期暴露缺陷，见缺陷登记 BUG-01）"
+            verdict = f"未通过（预期暴露缺陷，见缺陷登记 {c['bug']}）"
         elif c["expect_fail"] and ok:
             verdict = "通过（缺陷已修复，可作回归用例）"
         rows.append((c["cid"], c["name"], c["req"], c["scene"], verdict, detail))
@@ -221,8 +282,10 @@ def main():
             print(f"        判定依据：{detail}")
 
     passed = sum(1 for r in rows if r[4].startswith("通过"))
+    exposed = sum(1 for c, r in zip(CASES, rows)
+                  if c["expect_fail"] and r[4].startswith("未通过"))
     print(f"\n共执行 {len(rows)} 条，通过 {passed} 条，未通过 {len(rows) - passed} 条"
-          f"（其中 1 条为设计内的缺陷暴露）。记录已写入 tests/artifacts/。")
+          f"（其中 {exposed} 条为设计内的缺陷暴露）。记录已写入 tests/artifacts/。")
 
 
 if __name__ == "__main__":
