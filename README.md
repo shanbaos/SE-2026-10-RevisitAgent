@@ -46,7 +46,7 @@ docs/
   评分项自查表.md        20个评分项逐条定位
   运行日志-demo.txt      演示运行的实际输出存档
 frontend/       适老化界面（待建）
-tests/          用例执行器 run_tc.py 与原始记录 artifacts/（11 条用例，已跑通）
+tests/          用例执行器 run_tc.py（11 条功能用例）、run_nft.py（4 项非功能实测）与原始记录 artifacts/
 ```
 
 ## 开发计划
@@ -113,7 +113,8 @@ python main.py chat    # 手动对话，按提示输入
 ### 测试执行
 
 ```bash
-python tests/run_tc.py          # 在仓库根目录执行，逐条跑完并写入 tests/artifacts/
+python tests/run_tc.py          # 功能用例，11 条，逐条跑完并写入 tests/artifacts/
+python tests/run_nft.py         # 非功能实测：响应时间、工具耗时、日志字段、预约幂等
 ```
 
 执行器把日期基准固定为 2026-12-20，任何一天重跑结果一致；11 条用例中 3 条为"预期不通过"的缺陷暴露用例，输出里会标注对应的缺陷编号，不要误当成脚本出错。
