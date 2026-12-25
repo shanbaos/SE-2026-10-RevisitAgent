@@ -12,12 +12,12 @@
 | FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-02、TC-03 | 通过 | `tests/artifacts/TC-02.txt`、`TC-03.txt` |
 | FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
 | FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()` | TC-04（仅跳过提醒，改约未测） | 待核验 | `tests/artifacts/TC-04.txt` |
-| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05 | 通过 | `tests/artifacts/TC-05.txt` |
-| FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 不通过（BUG-005 拒绝后仍建提醒并通知家属；BUG-001 否定说法被判同意；TC-07 主干路径已通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
+| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05 | 通过（无号源备选列表的回答识别仍有残留，见 BUG-006） | `tests/artifacts/TC-05.txt` |
+| FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
 | FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | 待补 | 待核验 | 待补 |
 | FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06 | 通过 | `tests/artifacts/TC-06.txt` |
 | FR-09 出发时间测算 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | 待补 | 待核验 | 待补 |
-| FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 不通过（BUG-002 提醒时刻写死） | `tests/artifacts/TC-09.txt` |
+| FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 通过（BUG-002 已由 PR #4 修复，回归通过） | `tests/artifacts/TC-09.txt` |
 | FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | 待补 | 待核验 | 待补 |
 | FR-12 事项卡片 | 1.3 / UC-03 | 2.5 用户界面设计 | `agent.py` `_card()` | 待补 | 待核验 | 待补 |
 | FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-10 | 通过 | `tests/artifacts/TC-10.txt` |
@@ -64,3 +64,4 @@
 | 2026-12-23 | v0.3 | 功能需求测试用例列改用高芬（D）实际交付的TC-01~TC-10编号，回填状态与证据；FR-07/09/11/12无独立用例标待补 | 赵逸静（A） |
 | 2026-12-23 | v0.4 | 起草、核对与修订人由字母代号改为姓名＋角色＋学号 | 高芬（D） |
 | 2026-12-23 | v0.5 | 按D第二批实测回填非功能行状态与证据：NFT-01/02/09 通过、NFT-08 不通过、其余注依赖前端；FR-06 状态改为不通过并挂 BUG-005、BUG-001，补 TC-08a | 赵逸静（A） |
+| 2026-12-25 | v0.6 | BUG-001~005 修复合并后更新状态：FR-06、FR-10 改为通过并挂回归用例，FR-05 加注 BUG-006 残留 | 赵逸静（A） |
