@@ -7,11 +7,29 @@
 """
 
 import os
+import re
 from datetime import date, datetime, timedelta
 
 import tools
 
 USER_ID = "U01"
+
+# 确认判定词表（《接口约定》第三节）：先判否定，再判肯定，两者都不命中视为未确认
+CONFIRM_NEG_WORDS = ["不可以", "不确认", "不行", "不对", "不用", "不要", "先不", "不办",
+                     "取消", "算了", "不了", "不", "别"]
+CONFIRM_POS_WORDS = ["确认", "好", "可以", "行", "对"]
+
+
+def _judge_confirm(ans):
+    """确认回答判定：True 同意 / False 拒绝 / None 没听明白。"""
+    a = (ans or "").strip()
+    if not a:
+        return None
+    if any(w in a for w in CONFIRM_NEG_WORDS):
+        return False
+    if any(w in a for w in CONFIRM_POS_WORDS):
+        return True
+    return None
 
 # 紧急症状关键词：命中即中断预约流程（FR-13 / UC-06）
 EMERGENCY_WORDS = ["胸痛", "胸口疼", "意识不清", "晕倒", "大出血", "呼吸困难", "喘不上气", "半身不遂"]
@@ -127,6 +145,33 @@ class Agent:
         if any(w in text for w in BOUNDARY_WORDS):
             return "boundary"
         return None
+
+    def describe_slots(self, filled):
+        """把刚识别出的槽位翻译成日常用语，不向老人暴露内部字段与字典（BUG-003）。"""
+        where = ((tools.HOSPITALS[filled["hospital_id"]]["name"] if filled.get("hospital_id") else "")
+                 + (tools.DEPTS[filled["dept_id"]]["name"] if filled.get("dept_id") else ""))
+        d = filled.get("expect_date")
+        when = f"{d.month}月{d.day}日（周{'一二三四五六日'[d.weekday()]}）" if d else ""
+        if where and when:
+            head = f"您想去{where}，时间定在{when}"
+        elif where:
+            head = f"您想去{where}"
+        elif when:
+            head = f"您想{when}去"
+        else:
+            head = ""
+        extra = []
+        if filled.get("accept_other_date") is True:
+            extra.append("那天没号的话可以换别的日子")
+        if filled.get("need_companion") is True:
+            extra.append("要家里人陪着去")
+        if filled.get("need_remind") is False:
+            extra.append("不用提醒")
+        if filled.get("need_notify") is True:
+            extra.append("到时候告诉您女儿")
+        if filled.get("need_notify") is False:
+            extra.append("不用告诉女儿")
+        return "，".join(x for x in [head] + extra if x)
 
     # ---------- 二、信息补全 ----------
 
@@ -280,28 +325,44 @@ class Agent:
         ):
             self.say("好，那这个号先不约了。")
             self.step_status["提交预约（需确认）"] = "已跳过"
+            # 拒绝预约后不再创建提醒、不通知家属，避免"没预约却有提醒"的脏数据（BUG-005）
+            self.step_status["创建提醒（需确认）"] = "已跳过"
+            self.step_status["通知家属（需确认）"] = "已跳过"
+            self.result["remind"] = "用户已取消"
+            self.result["notify_status"] = "未发送"
+            self._card()
+            return
+        br = tools.appointment_book(USER_ID, chosen["slot_id"])
+        if br["ok"]:
+            self.result["appoint_id"] = br["appoint_id"]
+            self.say(f"约上了，预约号{br['appoint_id']}。")
+            self.step_status["提交预约（需确认）"] = "已完成"
         else:
-            br = tools.appointment_book(USER_ID, chosen["slot_id"])
-            if br["ok"]:
-                self.result["appoint_id"] = br["appoint_id"]
-                self.say(f"约上了，预约号{br['appoint_id']}。")
-                self.step_status["提交预约（需确认）"] = "已完成"
-            else:
-                self.say(f"预约没成功（{br['msg']}），要不要换一个时间？")
-                self.step_status["提交预约（需确认）"] = "失败"
-                return
+            self.say(f"预约没成功（{br['msg']}），要不要换一个时间？")
+            self.step_status["提交预约（需确认）"] = "失败"
+            return
 
-        # 步骤7：提醒
+        # 步骤7：提醒（时刻跟着预约时间与出发时间走，BUG-002）
         if "创建提醒（需确认）" not in self.plan_skipped:
+            prev_day = (date.fromisoformat(chosen["date"]) - timedelta(days=1)).isoformat()
+            remind_when = f"{prev_day} 20:00"          # 复诊前一天晚上 20:00
+            depart_when = self.result.get("depart_time") or (
+                datetime.strptime(f"{chosen['date']} {chosen['start']}", "%Y-%m-%d %H:%M")
+                - timedelta(minutes=80)
+            ).strftime("%Y-%m-%d %H:%M")              # 缺失时退化为预约前 80 分钟
             if self._do_confirm(
                 "要建两个提醒",
-                [f"复诊前一天晚上提醒您", f"当天早上{self._depart_hint()}提醒您出门"],
+                [f"复诊提醒：{remind_when}（复诊前一天晚上）",
+                 f"出发提醒：{depart_when}（按建议出门时间）"],
             ):
-                tools.schedule_create(USER_ID, "复诊提醒", f"{chosen['date']} 09:00")
-                tools.schedule_create(USER_ID, "出发提醒", f"{chosen['date']} 07:00")
+                tools.schedule_create(USER_ID, "复诊提醒", remind_when, remind_before_min=0)
+                tools.schedule_create(USER_ID, "出发提醒", depart_when, remind_before_min=0)
                 self.result["remind"] = "已创建"
                 self.say("提醒建好了。")
                 self.step_status["创建提醒（需确认）"] = "已完成"
+            else:
+                self.step_status["创建提醒（需确认）"] = "已跳过"
+                self.result["remind"] = "用户已取消"
         else:
             self.step_status["创建提醒（需确认）"] = "已跳过"
             self.result["remind"] = "用户已取消"
@@ -320,6 +381,9 @@ class Agent:
                 self.result["notify_status"] = nr.get("notify_status", "失败")
                 self.say("已经告诉您女儿了。" if nr["ok"] else f"没发出去（{nr['msg']}）。")
                 self.step_status["通知家属（需确认）"] = "已完成" if nr["ok"] else "失败"
+            else:
+                self.step_status["通知家属（需确认）"] = "已跳过"
+                self.result["notify_status"] = "未发送"
         else:
             self.step_status["通知家属（需确认）"] = "已跳过"
             self.result["notify_status"] = "未通知"
@@ -329,16 +393,36 @@ class Agent:
 
     # ---------- 分支处理 ----------
 
+    @staticmethod
+    def _match_slot(text, slots):
+        """把回答匹配到具体时段：先认完整时刻，再认"9点/9点半/14点"这类说法；认不出返回 None（BUG-004）。"""
+        t = (text or "").replace("：", ":").replace(" ", "")
+        for s in slots:
+            if s["start"] in t:
+                return s
+        m = re.search(r"(\d{1,2})[:点](\d{1,2}|半)?", t)
+        if m:
+            hh = int(m.group(1))
+            mm = 30 if m.group(2) == "半" else int(m.group(2) or 0)
+            want = f"{hh:02d}:{mm:02d}"
+            for s in slots:
+                if s["start"] == want:
+                    return s
+        return None
+
     def _pick_slot(self, day, slots):
         self.current_day_slots = slots
         self.say(f"{day}有这些时间：")
         for i, s in enumerate(slots, 1):
             self.say(f"  {i}. {s['start']}（{s['doctor']}）")
-        ans = self.ask("您选哪个？说时间就行：")
-        for s in slots:
-            if s["start"][:2] in ans or s["start"] in ans:
+        for _ in range(2):
+            ans = self.ask("您选哪个？说时间就行：")
+            s = self._match_slot(ans, slots)
+            if s:
                 return {"date": str(day), "slot_id": s["slot_id"], "start": s["start"]}
-        return {"date": str(day), "slot_id": slots[0]["slot_id"], "start": slots[0]["start"]}
+            self.say("没听清是哪个时间，您说的是" + "还是".join(x["start"] for x in slots) + "？")
+        self.say("那我们这次先不约了，您想好了再叫我。")
+        return None
 
     def _handle_no_slot(self, target):
         """无号源：不终止，向两侧找备选并给出不超过3个（UC-04 扩展路径 2a）。"""
@@ -368,9 +452,13 @@ class Agent:
         ans = self.ask("您挑一个？")
         picked = flat[0]
         for c in flat:
-            if str(c["date"]) in ans or c["start"][:2] in ans or c["date"][-5:] in ans:
+            if str(c["date"]) in ans or c["date"][-5:] in ans:
                 picked = c
                 break
+        else:
+            s = self._match_slot(ans, flat)
+            if s:
+                picked = s
         self.current_day_slots = picked.get("_slots", [])
         picked.pop("_slots", None)
         return picked
@@ -405,12 +493,21 @@ class Agent:
         return chosen
 
     def _do_confirm(self, title, lines):
-        """统一确认节点：展示操作、对象、时间、影响，未明确同意视为未确认（UC-05）。"""
+        """统一确认节点：展示操作、对象、时间、影响（UC-05）。
+
+        判定顺序先否后肯（《接口约定》第三节）；两者都不命中视为没听明白，
+        复述重问一次，连续两次没听明白按未确认处理（BUG-001）。
+        """
         self.say(f"\n【请您确认】{title}")
         for ln in lines:
             self.say(f"  · {ln}")
-        ans = self.confirm("确认办吗？回“确认”或者“先不办”：")
-        return any(w in ans for w in ["确认", "好", "可以", "行", "对"])
+        for _ in range(2):
+            ans = self.confirm("确认办吗？回“确认”或者“先不办”：")
+            verdict = _judge_confirm(ans)
+            if verdict is not None:
+                return verdict
+            self.say("我没听明白。您要是同意就回“确认”，不同意就回“先不办”。")
+        return False
 
     def _depart_hint(self):
         return self.result.get("depart_time", "")[-5:] or "提前"
