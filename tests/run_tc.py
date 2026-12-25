@@ -197,9 +197,134 @@ CASES.append(dict(
     emergency_text="我这胸口疼得厉害，喘不上气，你先帮我约个号。",
 ))
 
+# ---------- 第二批：FR-07/09/11/12 一正一反（2026-12-26） ----------
+# 周二 09:30 完整办理：无号日改选 12-22，冲突后换 09:30，预约/提醒/通知全部确认
+TUE_FULL = ["市第一人民医院", "心内科", "可以换日子", "要女儿陪我去",
+            "跟她说一声", "行", "12月22号的", "换", "确认", "好", "确认"]
+
+# TC-11 FR-07 正常：心血管内科复诊返回四项材料
+CASES.append(dict(
+    cid="TC-11", name="材料清单按科室与复诊类型返回", req="FR-07", scene="正常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    must=["要带的东西", "医保卡", "身份证", "上次的化验单", "既往病历本"],
+    must_not=[],
+))
+
+# TC-12 FR-07 异常：材料工具返回 NO_RULE 时须告知失败、不得打印空清单，且不中断后续办理
+# 当前实现未检查 docs_check 的 ok 字段，失败时输出“要带的东西：。”并继续，登记 BUG-007
+CASES.append(dict(
+    cid="TC-12", name="材料查询失败时告知并降级，不输出空清单", req="FR-07、NFR-07", scene="异常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    inject={"docs_check": "no_rule"},
+    must=[],
+    must_any=[["查询失败", "没查到", "暂时无法", "稍后再试", "请先带好", "手动"]],
+    must_not=["要带的东西：。"],
+    check_state=lambda: len(tools.APPOINTMENTS) == 1,
+    expect_fail=True, bug="BUG-007",
+))
+
+# TC-13 FR-09 正常：09:30 就诊按 50 分钟路程 + 30 分钟候诊，给出 08:10 出发
+CASES.append(dict(
+    cid="TC-13", name="出发时间按路程与候诊预留计算", req="FR-09", scene="正常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    must=["路上大概50分钟", "建议您08:10出门"],
+    must_not=[],
+))
+
+# TC-14 FR-09 异常：地址无法解析时明确说算不出来、提示提前问，且流程不中断
+CASES.append(dict(
+    cid="TC-14", name="出行工具失败时提示并继续办理", req="FR-09、NFR-07", scene="异常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    inject={"travel_plan": "addr"},
+    must=["出发时间算不出来", "提前问"],
+    must_not=[],
+    check_state=lambda: len(tools.APPOINTMENTS) == 1,
+))
+
+# TC-15 FR-11 正常：确认页展示收信人与全文，确认后调用通知工具并在卡片显示已发送
+CASES.append(dict(
+    cid="TC-15", name="确认后向家属发送复诊通知", req="FR-11", scene="正常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    must=["收信人是赵晓（女儿）", "2026-12-22 09:30", "已经告诉您女儿了", "家属：已发送"],
+    must_not=[],
+    check_state=lambda: (len(tools.NOTIFY_LOG) == 1
+                         and "2026-12-22 09:30" in tools.NOTIFY_LOG[0]["content"]),
+))
+
+# TC-16 FR-11 异常：家属账号不存在时显示失败，并给出改用电话告知的替代建议
+# 当前实现只说“没发出去（家属账号不存在）”，未给电话替代方案，登记 BUG-008
+CASES.append(dict(
+    cid="TC-16", name="家属账号不存在时提示失败并给替代联系方式", req="FR-11", scene="异常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    inject={"notify_family": "no_account"},
+    must=["没发出去", "家属：失败"],
+    must_any=[["电话", "打电话", "电话告知", "换个联系方式"]],
+    must_not=["已经告诉您女儿了"],
+    check_state=lambda: (len(tools.NOTIFY_LOG) == 0
+                         and len(tools.APPOINTMENTS) == 1
+                         and len(tools.CREATED_SCHEDULES) == 2),
+    expect_fail=True, bug="BUG-008",
+))
+
+# TC-17 FR-12 正常：完成办理后卡片五项内容与预约号、提醒、家属状态齐全
+CASES.append(dict(
+    cid="TC-17", name="事项卡片汇总本次办理结果", req="FR-12", scene="正常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    answers=TUE_FULL,
+    must=["复 诊 事 项 卡 片",
+          "时间：2026-12-22 09:30",
+          "医院：市第一人民医院",
+          "科室：心血管内科",
+          "预约号：AP001",
+          "材料：医保卡、身份证、上次的化验单、既往病历本",
+          "出门：08:10",
+          "提醒：已创建",
+          "家属：已发送"],
+    must_not=[],
+))
+
+# TC-18 FR-12 异常（反向）：提醒被拒、通知在信息补全阶段已跳过时，卡片如实标注且不产生记录
+CASES.append(dict(
+    cid="TC-18", name="跳过的提醒与通知在卡片上如实标注", req="FR-12、BR-02", scene="异常",
+    first="下周四去市第一人民医院心内科复诊，可以换日子",
+    answers=["不用陪", "不用告诉", "行", "14点", "不用", "确认", "先不办"],
+    must=["预约号：AP001", "提醒：用户已取消", "家属：未通知"],
+    must_not=["提醒：已创建", "家属：已发送"],
+    check_state=lambda: (len(tools.APPOINTMENTS) == 1
+                         and len(tools.CREATED_SCHEDULES) == 0
+                         and len(tools.NOTIFY_LOG) == 0),
+))
+
+# TC-19 FR-05 异常：无号源备选日期列表下回答无法识别时应追问，不得静默取第一项（BUG-006）
+CASES.append(dict(
+    cid="TC-19", name="备选日期无法识别时追问而非替老人决定", req="FR-05、BR-03", scene="异常",
+    first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
+    # 第 7 句为无法识别的回答；当前实现直接 flat[0] 选中 12-22 09:00 并进入冲突改期
+    answers=["市第一人民医院", "心内科", "可以换日子", "要女儿陪我去",
+             "跟她说一声", "行", "随便吧我也不知道选哪个", "换", "确认", "好", "确认"],
+    must_any=[["没听清", "没听明白", "再说一遍", "再告诉我一次", "您想选哪一天", "您选哪一天"]],
+    must_not=["回“换”就改"],
+    check_state=lambda: len(tools.APPOINTMENTS) == 0,
+    expect_fail=True, bug="BUG-006",
+))
+
 for c in CASES:
     if "order" not in c:
         c["order"] = []
+    if "must" not in c:
+        c["must"] = []
+    if "must_not" not in c:
+        c["must_not"] = []
+    if "must_any" not in c:
+        c["must_any"] = []
+    if "inject" not in c:
+        c["inject"] = {}
     if "expect_fail" not in c:
         c["expect_fail"] = False
     if "bug" not in c:
@@ -249,11 +374,32 @@ def run_case(c):
         detail = "" if ok else "急性症状未被中断，或越界问题判定错误"
         return text, ok, detail
 
-    out, ag = run(c["first"], c["answers"])
+    # 故障注入：把指定工具包一层 fail= 错误码，跑完无论成败都还原，避免污染后续用例
+    wrappers = []
+    for tool_name, fail_code in c.get("inject", {}).items():
+        orig = getattr(tools, tool_name)
+
+        def _make_wrapper(_orig, _fail):
+            def _wrapper(*a, **k):
+                k["fail"] = _fail
+                return _orig(*a, **k)
+            return _wrapper
+
+        setattr(tools, tool_name, _make_wrapper(orig, fail_code))
+        wrappers.append((tool_name, orig))
+    try:
+        out, ag = run(c["first"], c["answers"])
+    finally:
+        for tool_name, orig in wrappers:
+            setattr(tools, tool_name, orig)
+
     problems = []
     for s in c["must"]:
         if s not in out:
             problems.append(f"缺少预期片段：{s}")
+    for alternatives in c.get("must_any", []):
+        if not any(s in out for s in alternatives):
+            problems.append("以下片段应至少出现一个，实际均未出现：" + "／".join(alternatives))
     for s in c["must_not"]:
         if s in out:
             problems.append(f"出现不该有的片段：{s}")
