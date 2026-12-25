@@ -52,7 +52,7 @@ def converse(ag, first_text):
 
     filled = ag.understand(first_text)
     if filled:
-        print(f"【助手】我先记下了：{filled}")
+        print(f"【助手】我先记下了：{ag.describe_slots(filled)}。")
 
     retry = 0
     while True:
