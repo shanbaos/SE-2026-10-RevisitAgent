@@ -113,8 +113,8 @@ def fig22():
 
     # ---- 数据层：两个模块 ----
     box(ax, 1.90, 0.36, 7.45, 1.32,
-        "演示数据模块（只读）\nHOSPITALS · DEPTS · MATERIAL_RULES · PROFILE · FAMILY · SCHEDULES",
-        fs=9.0)
+        "演示数据模块（固定数据只读）\nHOSPITALS · DEPTS · MATERIAL_RULES · PROFILE · FAMILY · SCHEDULES\n运行期追加：APPOINTMENTS · CREATED_SCHEDULES · NOTIFY_LOG（工具适配模块写入）",
+        fs=8.2)
     box(ax, 9.55, 0.36, 3.60, 1.32,
         "日志与重放模块\nTRACE_LOG · _log() · dump_trace()", fs=9.0)
 
@@ -380,8 +380,8 @@ def fig24():
     # 分隔线二
     ax.plot([FX1, FX2], [2.96, 2.96], color="#7a8694", lw=1.0, linestyle=(0, (6, 3)), zorder=4)
     ax.text(FX1 + 0.72, 2.80, "[提交失败：appointment_book 返回 ok: false]", ha="left", va="center", fontsize=8.6, color=RED, zorder=6)
-    msg(2.44, "工具适配", "任务编排", "15: {ok: false, error: \"SLOT_TAKEN\", msg: \"时段刚被约满\"}", kind="ret", color=RED)
-    msg(1.98, "任务编排", "交互层", "16: say(\"预约没成功（时段刚被约满），要不要换一个时间？\")；步骤置「失败」并结束", color=RED)
+    msg(2.44, "工具适配", "任务编排", "15: {ok: false, error: \"SLOT_TAKEN\", msg: \"该时段刚被他人约满\"}", kind="ret", color=RED)
+    msg(1.98, "任务编排", "交互层", "16: say(\"预约没成功（该时段刚被他人约满），要不要换一个时间？\")；步骤置「失败」并结束", color=RED)
 
     # 图下注
     ax.text(0.35, 1.22,
