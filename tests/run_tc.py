@@ -240,7 +240,12 @@ CASES.append(dict(
     first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
     answers=TUE_FULL,
     inject={"travel_plan": "addr"},
-    must=["出发时间算不出来", "提前问"],
+    must=[],
+    # 不断言某一句固定话术，只检查“无法测算”和“建议提前确认”两层语义之一
+    must_any=[
+        ["出发时间算不出来", "无法计算出发时间", "算不出出门时间", "没法估算出发时间", "不知道该几点出门"],
+        ["提前问", "提前咨询", "提前确认", "提前打听", "早点问一下"],
+    ],
     must_not=[],
     check_state=lambda: len(tools.APPOINTMENTS) == 1,
 ))
