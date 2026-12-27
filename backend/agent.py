@@ -291,12 +291,18 @@ class Agent:
         self.result["slot_id"] = chosen["slot_id"]
         self.step_status["时间选择与冲突检查"] = "已完成"
 
-        # 步骤4：材料清单
+        # 步骤4：材料清单（BUG-007：工具失败时告知并给通用证件提示，不打印空清单，不中断办理）
         docs = tools.docs_check(self.slots["dept_id"], tools.DEPTS[self.slots["dept_id"]]["appoint_type"])
-        items = docs.get("items", [])
-        self.result["materials"] = items
-        self.say("\n要带的东西：" + "、".join(items) + "。")
-        self.step_status["生成材料清单"] = "已完成"
+        items = docs.get("items", []) if docs.get("ok") else []
+        if items:
+            self.result["materials"] = items
+            self.say("\n要带的东西：" + "、".join(items) + "。")
+            self.step_status["生成材料清单"] = "已完成"
+        else:
+            self.result["materials"] = ["待确认（请先带好医保卡、身份证）"]
+            self.say(f"\n材料清单暂时没查到（{docs.get('msg', '查询失败')}）。"
+                     "请先带好医保卡、身份证，其余要带的，出门前再问问医院或者家里人。")
+            self.step_status["生成材料清单"] = "失败"
 
         # 步骤5：出发时间
         tp = tools.travel_plan(
@@ -379,7 +385,12 @@ class Agent:
             ):
                 nr = tools.notify_family(fam["family_id"], content)
                 self.result["notify_status"] = nr.get("notify_status", "失败")
-                self.say("已经告诉您女儿了。" if nr["ok"] else f"没发出去（{nr['msg']}）。")
+                if nr["ok"]:
+                    self.say("已经告诉您女儿了。")
+                else:
+                    # BUG-008：FR-11 要求发送失败时给出改用电话告知的替代建议
+                    self.say(f"没发出去（{nr['msg']}）。您可以直接打电话告诉{fam['name']}，"
+                             f"号码是{fam['phone']}。")
                 self.step_status["通知家属（需确认）"] = "已完成" if nr["ok"] else "失败"
             else:
                 self.step_status["通知家属（需确认）"] = "已跳过"
@@ -408,6 +419,24 @@ class Agent:
             for s in slots:
                 if s["start"] == want:
                     return s
+        return None
+
+    @staticmethod
+    def _match_date_choice(text, cands):
+        """把回答匹配到备选日期：认“2026-12-24”“12月24号/日”“24号/日”；认不出返回 None（BUG-006）。"""
+        t = (text or "").replace(" ", "")
+        for c in cands:
+            d = str(c["date"])
+            if d in t or d[5:] in t:
+                return c
+        m = re.search(r"(?:(\d{1,2})月)?(\d{1,2})[号日]", t)
+        if m:
+            mo = int(m.group(1)) if m.group(1) else None
+            day = int(m.group(2))
+            for c in cands:
+                cd = date.fromisoformat(str(c["date"]))
+                if cd.day == day and (mo is None or cd.month == mo):
+                    return c
         return None
 
     def _pick_slot(self, day, slots):
@@ -449,19 +478,19 @@ class Agent:
             self.say(f"  {d}：{slots[0]['start']}（{slots[0]['doctor']}）")
             flat.append({"date": str(d), "slot_id": slots[0]["slot_id"],
                          "start": slots[0]["start"], "_slots": slots})
-        ans = self.ask("您挑一个？")
-        picked = flat[0]
-        for c in flat:
-            if str(c["date"]) in ans or c["date"][-5:] in ans:
-                picked = c
-                break
-        else:
-            s = self._match_slot(ans, flat)
-            if s:
-                picked = s
-        self.current_day_slots = picked.get("_slots", [])
-        picked.pop("_slots", None)
-        return picked
+        # BUG-006：与 _pick_slot 对齐——认不出就复述备选重问（最多两次），不替老人决定日期
+        for _ in range(2):
+            ans = self.ask("您挑一个？")
+            picked = self._match_date_choice(ans, flat) or self._match_slot(ans, flat)
+            if picked:
+                self.current_day_slots = picked.get("_slots", [])
+                picked.pop("_slots", None)
+                return picked
+            self.say("没听明白您想选哪一天。这几个日子还有号："
+                     + "、".join(f"{c['date'][-5:]} {c['start']}" for c in flat)
+                     + "，您想选哪一天？")
+        self.say("那我们这次先不约了，您想好了再叫我。")
+        return None
 
     def _check_conflict(self, chosen):
         """检查日程冲突：列出冲突项并给出替代时段（UC-04 扩展路径 3a）。返回最终选定的时段。"""
