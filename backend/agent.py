@@ -286,6 +286,12 @@ class Agent:
 
         # 步骤3：冲突检查（可能改期，改完要同步结果）
         chosen = self._check_conflict(chosen)
+        if chosen is None:
+            # 换日子后老人放弃选择：清掉冲突时段，终止流程，不继续预约（BUG-006 残留）
+            for k in ("appoint_date", "appoint_time", "slot_id"):
+                self.result.pop(k, None)
+            self.step_status["时间选择与冲突检查"] = "失败"
+            return
         self.result["appoint_date"] = chosen["date"]
         self.result["appoint_time"] = chosen["start"]
         self.result["slot_id"] = chosen["slot_id"]
@@ -516,7 +522,8 @@ class Agent:
                 else:
                     ans = self.ask("这一天没别的号了，要换到别的日子吗？")
                     if any(w in ans for w in ["换", "改", "好", "行"]):
-                        return self._handle_no_slot(date.fromisoformat(chosen["date"])) or chosen
+                        # 换日子后老人放弃选择（_handle_no_slot 返回 None）要终止，不能退回原冲突时段（BUG-006 残留）
+                        return self._handle_no_slot(date.fromisoformat(chosen["date"]))
                     self.say("行，那我在提醒里给您标注一下当天时间紧张。")
                 return chosen
         return chosen
