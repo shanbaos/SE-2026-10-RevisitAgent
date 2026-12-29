@@ -353,7 +353,13 @@ class Agent:
             self.say(f"预约没成功（{br['msg']}），要不要换一个时间？")
             self.step_status["提交预约（需确认）"] = "失败"
             return
+        self._after_booking(chosen)
 
+    def _after_booking(self, chosen):
+        """步骤 7～9：创建提醒、通知家属、生成事项卡片（chosen 含 date、start、slot_id）。
+
+        预约成功（含 api.py 里失败重试成功、T16 查证确认已写入）后从这里继续。
+        """
         # 步骤7：提醒（时刻跟着预约时间与出发时间走，BUG-002）
         if "创建提醒（需确认）" not in self.plan_skipped:
             prev_day = (date.fromisoformat(chosen["date"]) - timedelta(days=1)).isoformat()
