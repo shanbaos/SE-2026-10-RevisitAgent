@@ -12,13 +12,13 @@
 | FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-02、TC-03 | 通过 | `tests/artifacts/TC-02.txt`、`TC-03.txt` |
 | FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
 | FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()` | TC-04（仅跳过提醒，改约未测） | 待核验 | `tests/artifacts/TC-04.txt` |
-| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05 | 通过（无号源备选列表的回答识别仍有残留，见 BUG-006） | `tests/artifacts/TC-05.txt` |
+| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05、TC-19 | 正常路径通过；异常识别分支原有 BUG-006，TC-19 为对应回归用例 | `tests/artifacts/TC-05.txt`、`tests/artifacts/TC-19.txt` |
 | FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
-| FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-11、TC-12 | 不通过（正常路径 TC-11 通过；异常分支 TC-12 未通过：材料规则缺失时输出空清单、无降级提示，见 BUG-007） | `tests/artifacts/TC-11.txt`、`TC-12.txt` |
+| FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-11、TC-12 | 通过（正常路径 TC-11、异常分支 TC-12 均通过；BUG-007 已于 PR #10 修复，TC-12 转为回归用例） | `tests/artifacts/TC-11.txt`、`TC-12.txt` |
 | FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06 | 通过 | `tests/artifacts/TC-06.txt` |
 | FR-09 出发时间测算 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | TC-13、TC-14 | 通过（正常路径算得 08:10；地址无法解析时提示并继续办理；卡片“出门”与出发提醒口径不一，见 3.7 观察项） | `tests/artifacts/TC-13.txt`、`TC-14.txt` |
 | FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 通过（BUG-002 已由 PR #4 修复，回归通过） | `tests/artifacts/TC-09.txt` |
-| FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | TC-15、TC-16 | 不通过（正常路径 TC-15 通过；异常分支 TC-16 未通过：家属账号不存在时只说失败、未给电话替代方式，见 BUG-008） | `tests/artifacts/TC-15.txt`、`TC-16.txt` |
+| FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | TC-15、TC-16 | 通过（正常路径 TC-15、异常分支 TC-16 均通过；BUG-008 已于 PR #10 修复，TC-16 转为回归用例） | `tests/artifacts/TC-15.txt`、`TC-16.txt` |
 | FR-12 事项卡片 | 1.3 / UC-03 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-17、TC-18 | 通过（正常卡片七项齐全；提醒被拒、通知跳过时如实标注，不产生脏记录） | `tests/artifacts/TC-17.txt`、`TC-18.txt` |
 | FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-10 | 通过 | `tests/artifacts/TC-10.txt` |
 
@@ -32,7 +32,7 @@
 | NFR-04 正文≥24pt、标题≥32pt、对比度≥4.5:1 | 1.4 | 2.5 用户界面设计 | `frontend/` 样式表 | NFT-04 | 待核验（依赖前端，未执行） | 待补 |
 | NFR-05 单屏按钮≤3、一次一问 | 1.4 | 2.5 用户界面设计＋2.2 | `agent.py` 一次一问；界面按钮数 | NFT-05 | 待核验（依赖前端，未执行） | 待补 |
 | NFR-06 手机号脱敏 138****5678 | 1.4 | 2.6 安全与配置设计 | `agent.py` 卡片生成处 | NFT-06 | 待核验（依赖前端，未执行） | 待补 |
-| NFR-07 失败重试1次后降级 | 1.4 | 2.2 功能模块设计 | `tools.py` `fail` 参数＋调用侧重试 | NFT-07 | 待核验（需故障注入，未执行） | 待补 |
+| NFR-07 失败重试1次后降级 | 1.4 | 2.2 功能模块设计 | `tools.py` `fail` 参数＋调用侧降级 | NFT-07 | 部分异常分支已由 TC-12/14/16 覆盖（材料失败、地址解析失败、家属账号失败）；自动重试一次与超时类注入仍未实现 | 待补 |
 | NFR-08 调用可追溯、可重放 | 1.4 | 2.3 数据设计（ToolLog） | `tools.dump_trace()` | NFT-08 | 不通过（缺 `cost_ms`、`user_text`、`session_id` 三个字段） | `tests/artifacts/NFT-08.txt` |
 | NFR-09 预约幂等 | 1.4 | 2.3 数据设计 | `tools.appointment_book()` | NFT-09 | 通过（工具层，3 次提交仍为 1 条记录） | `tests/artifacts/NFT-09.txt` |
 | NFR-10 兼容 Chrome 与 Edge 近两版 | 1.4 | 2.5 用户界面设计 | `frontend/` | NFT-10 | 待核验（依赖前端，未执行） | 待补 |
@@ -66,3 +66,5 @@
 | 2026-12-23 | v0.5 | 按D第二批实测回填非功能行状态与证据：NFT-01/02/09 通过、NFT-08 不通过、其余注依赖前端；FR-06 状态改为不通过并挂 BUG-005、BUG-001，补 TC-08a | 赵逸静（A） |
 | 2026-12-25 | v0.6 | BUG-001~005 修复合并后更新状态：FR-06、FR-10 改为通过并挂回归用例，FR-05 加注 BUG-006 残留 | 赵逸静（A） |
 | 2026-12-26 | v0.7 | 按D第二批用例（TC-11~TC-18）回填 FR-07/09/11/12 四行：FR-07、FR-11 因异常分支未通过挂 BUG-007、BUG-008，FR-09、FR-12 通过 | 赵逸静（A） |
+| 2026-12-30 | v0.8 | FR-05 测试列补 TC-19 并挂证据；NFR-07 口径改为“部分异常分支已由 TC-12/14/16 覆盖，自动重试与超时注入仍未实现” | 赵逸静（A） |
+| 2026-12-30 | v0.9 | PR #10 合并后更新 FR-07、FR-11 为通过，并注明 TC-12、TC-16 转为回归用例 | 赵逸静（A） |
