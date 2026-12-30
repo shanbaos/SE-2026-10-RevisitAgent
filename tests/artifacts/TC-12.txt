@@ -28,7 +28,7 @@
 【助手】提醒一下：您08:00到09:20有「社区体检」，和这个号撞上了。
 【助手】同一天09:30还有号，换到那个时间可以吗？
 回“换”就改，回“不用”就保持原时间：【老人】换
-【助手】要带的东西：。
+【助手】材料清单暂时没查到（该科室无材料规则）。请先带好医保卡、身份证，其余要带的，出门前再问问医院或者家里人。
 【助手】路上大概50分钟，留30分钟候诊，建议您08:10出门。
 【助手】【请您确认】马上要办的事
 【助手】  · 预约市第一人民医院心血管内科
@@ -53,21 +53,21 @@
 【助手】医院：市第一人民医院
 【助手】科室：心血管内科
 【助手】预约号：AP001
-【助手】材料：
+【助手】材料：待确认（请先带好医保卡、身份证）
 【助手】出门：08:10
 【助手】提醒：已创建
 【助手】家属：已发送
 【助手】==================================
 
 —— 工具调用轨迹（真实入参与返回，作为可追溯证据）——
-  [1] 00:45:34 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
-  [2] 00:45:34 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
-  [3] 00:45:34 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
-  [4] 00:45:34 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
-  [5] 00:45:34 schedule_query({'user_id': 'U01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
-  [6] 00:45:34 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': False, 'error': 'NO_RULE', 'msg': '该科室无材料规则'}
-  [7] 00:45:34 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-22 09:30', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-22 08:10'}
-  [8] 00:45:34 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-22-0930'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
-  [9] 00:45:34 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-21 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
-  [10] 00:45:34 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-22 08:10', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
-  [11] 00:45:34 notify_family({'family_id': 'F01', 'content': '市第一人民医院心血管内科复诊，2026-12-22 09:30'}) -> {'ok': True, 'notify_status': '已发送'}
+  [1] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
+  [2] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
+  [3] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
+  [4] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
+  [5] 17:18:50 schedule_query({'user_id': 'U01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
+  [6] 17:18:50 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': False, 'error': 'NO_RULE', 'msg': '该科室无材料规则'}
+  [7] 17:18:50 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-22 09:30', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-22 08:10'}
+  [8] 17:18:50 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-22-0930'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
+  [9] 17:18:50 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-21 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
+  [10] 17:18:50 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-22 08:10', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
+  [11] 17:18:50 notify_family({'family_id': 'F01', 'content': '市第一人民医院心血管内科复诊，2026-12-22 09:30'}) -> {'ok': True, 'notify_status': '已发送'}

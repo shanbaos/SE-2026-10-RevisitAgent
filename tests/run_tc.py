@@ -319,6 +319,34 @@ CASES.append(dict(
     expect_fail=True, bug="BUG-006",
 ))
 
+# TC-20 FR-05/FR-08 异常：冲突改期后，备选日期连续两次听不懂应放弃本次办理并终止
+# 依据 PR #10 复验意见（issuecomment-8123868857）：58e610e 之前 `_check_conflict()` 末尾的
+# `or chosen` 会把放弃信号吞掉、回退原冲突时段继续下单。本条固化修复后的行为：
+# 终止于时间选择步骤，不再出卡片，预约/提醒/通知记录均为 0
+CASES.append(dict(
+    cid="TC-20", name="冲突改期后放弃选择时终止且不产生记录", req="FR-05、FR-08、BR-03", scene="异常",
+    first="下周四去市第一人民医院心内科复诊，可以换日子",
+    answers=["不用陪", "不用告诉", "行", "14点", "换",
+             "不知道选哪天", "随便吧", "确认", "先不办"],
+    must=["那天没有可预约的时段了"],
+    must_any=[["先不约了", "这次先不约", "不约了"]],
+    must_not=["约上了，预约号", "复 诊 事 项 卡 片", "预约号：AP"],
+    order=[("那天没有可预约的时段了", "先不约了")],
+    check_state=lambda: (len(tools.APPOINTMENTS) == 0
+                         and len(tools.CREATED_SCHEDULES) == 0
+                         and len(tools.NOTIFY_LOG) == 0),
+))
+
+# TC-21 FR-05 正常：备选日期列表下三种口语写法都要落到 2026-12-24 14:00
+# BUG-006 修复（PR #10）新增 `_match_date_choice()`，认 2026-12-24／12月24号／24号 三种写法；
+# 本条按 TC-08a 的写法逐种各跑一遍完整办理，三种写法都必须选中同一天同一个号
+CASES.append(dict(
+    cid="TC-21", name="备选日期三种写法均能识别", req="FR-05、BR-03", scene="正常",
+    first="下周三去市第一人民医院心内科复诊，可以换日子",
+    variants=["2026-12-24", "12月24号", "24号"],
+    answers=["不用陪", "不用告诉", "行", "{date}", "不用", "确认", "好"],
+))
+
 for c in CASES:
     if "order" not in c:
         c["order"] = []
@@ -362,6 +390,32 @@ def run_case(c):
         ok = not bad
         detail = "" if ok else "；".join(bad)
         return "\n".join(parts), ok, detail
+
+    if c["cid"] == "TC-21":
+        # 备选日期三种写法各跑一遍完整办理，看是否都落到 2026-12-24 14:00 并正常下单
+        parts = []
+        bad = []
+        for ph in c["variants"]:
+            answers = [a.replace("{date}", ph) for a in c["answers"]]
+            out, ag = run(c["first"], answers)
+            landed = "时间是2026-12-24 14:00" in out
+            booked = "约上了，预约号" in out
+            unclear = "没听清" in out
+            parts.append(
+                f"—— 备选日期回答「{ph}」——\n{out}"
+                f"\n[核对] 落到 12-24 14:00：{'是' if landed else '否'}；"
+                f"是否下单：{'是' if booked else '否'}；"
+                f"是否追问没听清：{'是' if unclear else '否'}；"
+                f"预约记录数：{len(tools.APPOINTMENTS)}\n"
+            )
+            if not landed:
+                bad.append(f"「{ph}」未识别为 2026-12-24 14:00")
+            if not booked:
+                bad.append(f"「{ph}」未走到下单")
+            if unclear:
+                bad.append(f"「{ph}」被判为听不懂并追问")
+        ok = not bad
+        return "\n".join(parts), ok, "" if ok else "；".join(bad)
 
     if c["cid"] == "TC-10":
         # 边界类：只调判定函数，不走完整办理；急性症状走完整入口看是否被截断
@@ -441,3 +495,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
