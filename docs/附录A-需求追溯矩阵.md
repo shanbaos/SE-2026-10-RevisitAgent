@@ -13,13 +13,13 @@
 | FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
 | FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()`（跳过）；`tools.py` `appointment_cancel()`／`appointment_change()`（取消、改约） | TC-04、TC-21、TC-22、TC-22a（TC-21／22／22a 待 D 补） | 待核验 | `tests/artifacts/TC-04.txt`；工具层自测 `tests/smoke_change_cancel.py` |
 | FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05、TC-19 | 正常路径通过；异常识别分支原有 BUG-006，TC-19 为对应回归用例 | `tests/artifacts/TC-05.txt`、`tests/artifacts/TC-19.txt` |
-| FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
+| FR-06 预约提交 | 1.3 / UC-07 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
 | FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-11、TC-12 | 通过（正常路径 TC-11、异常分支 TC-12 均通过；BUG-007 已于 PR #10 修复，TC-12 转为回归用例） | `tests/artifacts/TC-11.txt`、`TC-12.txt` |
 | FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06 | 通过 | `tests/artifacts/TC-06.txt` |
-| FR-09 出发时间测算 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | TC-13、TC-14 | 通过（正常路径算得 08:10；地址无法解析时提示并继续办理；卡片“出门”与出发提醒口径不一，见 3.7 观察项） | `tests/artifacts/TC-13.txt`、`TC-14.txt` |
-| FR-10 提醒创建 | 1.3 / UC-05 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 通过（BUG-002 已由 PR #4 修复，回归通过） | `tests/artifacts/TC-09.txt` |
-| FR-11 家属通知 | 1.3 / UC-05 | 2.4 接口设计 | `tools.notify_family()` | TC-15、TC-16 | 通过（正常路径 TC-15、异常分支 TC-16 均通过；BUG-008 已于 PR #10 修复，TC-16 转为回归用例） | `tests/artifacts/TC-15.txt`、`TC-16.txt` |
-| FR-12 事项卡片 | 1.3 / UC-03 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-17、TC-18 | 通过（正常卡片七项齐全；提醒被拒、通知跳过时如实标注，不产生脏记录） | `tests/artifacts/TC-17.txt`、`TC-18.txt` |
+| FR-09 出发时间测算 | 1.3 / UC-08 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | TC-13、TC-14 | 通过（正常路径算得 08:10；地址无法解析时提示并继续办理；卡片“出门”与出发提醒口径不一，见 3.7 观察项） | `tests/artifacts/TC-13.txt`、`TC-14.txt` |
+| FR-10 提醒创建 | 1.3 / UC-08 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 通过（BUG-002 已由 PR #4 修复，回归通过） | `tests/artifacts/TC-09.txt` |
+| FR-11 家属通知 | 1.3 / UC-09 | 2.4 接口设计 | `tools.notify_family()` | TC-15、TC-16 | 通过（正常路径 TC-15、异常分支 TC-16 均通过；BUG-008 已于 PR #10 修复，TC-16 转为回归用例） | `tests/artifacts/TC-15.txt`、`TC-16.txt` |
+| FR-12 事项卡片 | 1.3 / UC-10 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-17、TC-18 | 通过（正常卡片七项齐全；提醒被拒、通知跳过时如实标注，不产生脏记录） | `tests/artifacts/TC-17.txt`、`TC-18.txt` |
 | FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-10 | 通过 | `tests/artifacts/TC-10.txt` |
 
 ## 二、非功能需求追溯（NFR-01～NFR-10）
@@ -41,12 +41,16 @@
 
 | 用例 | 覆盖需求 |
 |---|---|
-| UC-01 发起办理 | FR-01 |
+| UC-01 发起复诊办理 | FR-01 |
 | UC-02 信息补全 | FR-02 |
-| UC-03 查看修改计划 | FR-03、FR-04、FR-07、FR-09、FR-12 |
-| UC-04 无号源与冲突 | FR-05、FR-08 |
-| UC-05 关键操作确认 | FR-06、FR-10、FR-11 |
-| UC-06 边界与紧急中断 | FR-13 |
+| UC-03 查看并修改任务计划 | FR-03、FR-04、FR-07 |
+| UC-04 无号源与日程冲突处理 | FR-05、FR-08 |
+| UC-05 关键操作确认 | 横切：FR-06、FR-10、FR-11 的确认环节 |
+| UC-06 服务边界与紧急中断 | FR-13 |
+| UC-07 提交复诊预约 | FR-06 |
+| UC-08 创建复诊与出发提醒 | FR-09、FR-10 |
+| UC-09 通知家属 | FR-11 |
+| UC-10 生成复诊事项卡片 | FR-12 |
 
 ## 四、填表规则
 
@@ -69,3 +73,4 @@
 | 2026-12-30 | v0.8 | FR-05 测试列补 TC-19 并挂证据；NFR-07 口径改为“部分异常分支已由 TC-12/14/16 覆盖，自动重试与超时注入仍未实现” | 赵逸静（A） |
 | 2026-12-30 | v0.9 | PR #10 合并后更新 FR-07、FR-11 为通过，并注明 TC-12、TC-16 转为回归用例 | 赵逸静（A） |
 | 2026-12-30 | v0.10 | FR-04 实现位置补 `appointment_cancel`／`appointment_change`，测试列补 TC-21（取消预约）、TC-22（改约）、TC-22a（改约撞号）；状态仍为待核验，待 D 补用例后再改 | 赵逸静（A） |
+| 2026-12-31 | v0.11 | 用例体系由6个扩为10个（新增UC-07提交复诊预约、UC-08创建复诊与出发提醒、UC-09通知家属、UC-10生成复诊事项卡片，由原UC-03、UC-05中抽出，FR-01至FR-13逐条各有归属）；来源列与反向索引同步，`01` 1.5节、1.8速查表、图1-1图注一并更新 | 赵逸静（A） |
