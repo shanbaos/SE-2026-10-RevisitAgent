@@ -86,7 +86,8 @@ def fix_table_widths(doc):
                     pass
             weights.append(max(best, 4) ** 0.5)   # 开根号压极端值
         total = sum(weights)
-        widths = [max(text_w * 0.07, text_w * w / total) for w in weights]
+        # 下限 10%：中文短列（如“用例编号”）需约 42 磅才不折行，7% 会被压成逐字换行
+        widths = [max(text_w * 0.10, text_w * w / total) for w in weights]
         scale = text_w / sum(widths)
         widths = [w * scale for w in widths]
         tbl.AllowAutoFit = False
@@ -132,9 +133,15 @@ def convert(src_md, out_docx, work_dir):
             fit_images(doc)
         except Exception as e:
             print("  图片缩放处理失败：", e)
-        word.ActiveWindow.View.Type = 3       # 3 = wdPrintView，页数统计才准
+        try:   # 不可见模式下 Application.ActiveWindow 常取不到，退回文档自身的窗口
+            doc.ActiveWindow.View.Type = 3    # 3 = wdPrintView，页数统计才准
+        except Exception:
+            pass
         doc.Repaginate()
-        pages = doc.ComputeStatistics(2)  # wdStatisticPages
+        try:
+            pages = doc.ComputeStatistics(2)  # wdStatisticPages
+        except Exception:
+            pages = -1
         words = doc.ComputeStatistics(0)
         doc.SaveAs2(os.path.abspath(out_docx), FileFormat=16)  # 16 = docx
         doc.Close(False)
