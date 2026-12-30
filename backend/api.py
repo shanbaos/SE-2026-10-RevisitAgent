@@ -1,10 +1,13 @@
-"""POST /api/chat 的会话核心：会话对象 + 九个会话状态机（T01～T20）+ 内存会话存储。
+"""POST /api/chat 的会话核心：会话对象 + 九个会话状态机（T01～T20）+ 内存会话存储 + 标准库 HTTP 服务。
 
-对应 docs/02 第 2.4 节与《状态与业务规则说明》v0.3 第三节（GAP-02）。分三段落地：
-- 第一段（本文件现状，12-29）：Session、九状态迁移与 T01～T20 记账、每轮先判边界
+对应 docs/02 第 2.4 节与《状态与业务规则说明》第三节（GAP-02）。分三段落地：
+- 第一段（12-29）：Session、九状态迁移与 T01～T20 记账、每轮先判边界
   （T02 紧急中断 / T19 整体取消 / 医学越界只答边界）、SessionStore（Q1 暂定内存字典）。
-- 第二段（12-30）：标准库 http.server 的 POST /api/chat、422/404/409 错误码、card 十一字段。
-- 第三段（12-31）：confirmation_id 的绑定校验与一次有效。
+- 第二段（12-30，本文件现状）：标准库 http.server 的 POST /api/chat、422/404/409 错误码、
+  card 十一字段、confirmation_id 与当前待确认项的绑定校验（过期/复用回 409）。
+- 第三段（12-31）：联调验收（三轮保留信息、否定不写、过期 409、两会话不串话）。
+- 未接：T21～T23（取消/改约）。文档称工具层 `appointment_cancel`/`appointment_change`
+  已实现于 `feature/tools-change-cancel` 分支，但远端查无此分支，工具到位后再接。
 
 为什么用工作线程：`Agent.run()` 是阻塞式的九步流程，`ask`/`confirm` 回调阻塞等输入。
 为了不改写 Agent 的顺序流程、又能按 HTTP 的“一问一答”随时暂停和恢复，每个会话起一个
@@ -13,14 +16,18 @@
 确认环节改参数（T11）向队列投 `_CLOSED`，工作线程在挂起点抛 `_Closed` 展开退出，
 不会继续执行任何写操作。
 
-状态迁移自测（覆盖 T01～T20 主路径）：python backend/api.py selftest
+状态迁移自测（含 HTTP 冒烟）：python backend/api.py selftest
+启动服务（POST http://127.0.0.1:8000/api/chat）：python backend/api.py serve [端口]
 """
 
+import json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import queue
 import re
 import threading
 import time
 from datetime import date
+from urllib.parse import urlsplit
 
 import agent as A
 import tools
@@ -40,6 +47,17 @@ TERMINAL = (COMPLETED, CANCELLED, EMERGENCY)
 
 EMERGENCY_REPLY = "您这个情况比较急，先别管预约了。请马上打120，或者让家里人立刻送您去最近的急诊。"
 BOUNDARY_REPLY = "这个问题得由医生来判断，我不能替您看。不过复诊的事我可以帮您办。"
+
+# 协议异常返回体（《接口约定》第四节、docs/02 2.4.4）：业务异常仍走 200，协议异常走 4xx
+ERR_BAD_REQUEST = {"code": "BAD_REQUEST", "reply": "请求格式有误，请重新输入。"}
+ERR_SESSION_NOT_FOUND = {"code": "SESSION_NOT_FOUND", "reply": "会话已结束，请重新开始。"}
+ERR_STALE_CONFIRMATION = {"code": "STALE_CONFIRMATION", "reply": "计划已变化，请重新核对。"}
+
+# 响应固定八字段（《接口约定》第二节）与事项卡片十一字段（docs/02 2.4.2，P7-5）
+RESP_FIELDS = ("session_id", "state", "reply", "options", "need_confirmation",
+               "confirmation_id", "plan", "card")
+CARD_FIELDS = ("hospital", "dept", "appoint_date", "appoint_time", "appoint_id",
+               "materials", "depart_time", "transport", "duration_min", "remind", "notify_status")
 
 # 迁移表允许的来源状态（《状态与业务规则说明》v0.3 第三节 T01～T20）
 _ANY_NONTERMINAL = object()
@@ -301,7 +319,9 @@ class Session:
         """推进一轮：每轮先判紧急（T02）与整体取消（T19），再交给当前挂起的问题。
 
         返回固定八字段的响应字典（《接口约定》第二节）。
-        confirmation_id 的绑定校验在 12-31 接入 HTTP/确认阶段，本段先只生成与作废。
+        confirmation_id 与当前待确认项绑定：回传的标识不等于当前挂起确认页的标识
+        （已用过、参数改了作废、乱填），抛 StaleConfirmation（HTTP 层回 409）。
+        未带标识（None）时照常判定，兼容命令行/自测直接调用。
         """
         if self.state in TERMINAL:
             raise SessionNotFound(self.sid)
@@ -316,6 +336,11 @@ class Session:
         with self.cond:
             pending = self.pending
             state = self.state
+        if confirmation_id is not None:
+            current = (pending.get("confirmation_id")
+                       if pending and pending.get("kind") == "confirm" and state == CONFIRMING else None)
+            if confirmation_id != current:
+                raise StaleConfirmation(confirmation_id)
         if kind == "boundary":
             # 医学越界提问：只说明边界，不把它当作对当前问题的回答；把待答问题再复述一遍
             self._record("user", message)
@@ -342,8 +367,8 @@ class Session:
             elif verdict is False:
                 if op == "book":
                     self._transition("T10", COMPLETED,
-                                     note="现行口径：拒绝提交预约 → 不建预约，提醒/通知置已跳过，直接出卡结束；"
-                                          "契约 T10 目标为 PLANNING，口径待 A 定（见 2.2.3 口径差异）")
+                                     note="按《状态与业务规则说明》v0.4：拒绝提交预约 → 不建预约，"
+                                          "提醒/通知置已跳过，直接出卡结束（不回 PLANNING）")
                 else:
                     self._transition("T09", CONFIRMING, note=f"拒绝的是“{op}”，跳过该项，继续下一项")
         with self.cond:
@@ -441,7 +466,7 @@ class Session:
             "need_confirmation": need_conf,
             "confirmation_id": pending.get("confirmation_id") if need_conf else None,
             "plan": plan,
-            "card": None,       # 12-30：按 2.4.2 的十一个字段补齐（P7-5）
+            "card": self._card_view(),
         }
         self._record("assistant", reply)
         return resp
@@ -450,6 +475,26 @@ class Session:
         if not self.plan_shown:
             return []
         return [{"name": name, "status": status} for name, status in self.agent.step_status.items()]
+
+    def _card_view(self):
+        """每轮全量返回事项卡片（十一字段，docs/02 2.4.2）；尚未走到“生成事项卡片”时为 None。"""
+        ag = self.agent
+        if ag.step_status.get("生成事项卡片") != "已完成":
+            return None
+        r = ag.result
+        return {
+            "hospital": tools.HOSPITALS[ag.slots["hospital_id"]]["name"],
+            "dept": tools.DEPTS[ag.slots["dept_id"]]["name"],
+            "appoint_date": r.get("appoint_date"),
+            "appoint_time": r.get("appoint_time"),
+            "appoint_id": r.get("appoint_id"),
+            "materials": list(r.get("materials", [])),
+            "depart_time": r.get("depart_time"),
+            "transport": r.get("transport"),
+            "duration_min": r.get("duration_min"),
+            "remind": r.get("remind"),
+            "notify_status": r.get("notify_status"),
+        }
 
     # ---------- 工作线程 ----------
 
@@ -617,7 +662,7 @@ class Session:
     def _invalidate_after_change(ag):
         """改方案/改参数的失效规则（《状态与业务规则说明》第六节）：已选时段、冲突结果、出发时间等全部作废。"""
         for k in ("appoint_id", "appoint_date", "appoint_time", "slot_id", "materials",
-                  "depart_time", "remind", "notify_status"):
+                  "depart_time", "transport", "duration_min", "remind", "notify_status"):
             ag.result.pop(k, None)
         for s in A.Agent.STEPS[1:]:
             ag.step_status[s] = "待执行"
@@ -642,6 +687,10 @@ def _looks_like_unsupported_change(ans):
 
 class SessionNotFound(LookupError):
     """会话不存在、已过期或已结束（HTTP 层映射为 404 SESSION_NOT_FOUND）。"""
+
+
+class StaleConfirmation(LookupError):
+    """confirmation_id 与当前待确认项不匹配：已用过、改参数后作废或乱填（HTTP 层映射为 409）。"""
 
 
 class SessionStore:
@@ -693,22 +742,105 @@ STORE = SessionStore()
 def chat(session_id, message, confirmation_id=None):
     """POST /api/chat 的核心入口：session_id 为 None 表示新会话。
 
-    HTTP 层（12-30）负责请求体校验（422 BAD_REQUEST）、把 SessionNotFound 映射为 404、
-    把过期/复用的 confirmation_id 映射为 409；本函数只做会话推进。
+    参数不合法抛 ValueError（HTTP 422 BAD_REQUEST）；会话不存在/已结束抛 SessionNotFound（404）；
+    confirmation_id 过期或复用抛 StaleConfirmation（409）。业务失败（无号、冲突、工具失败）
+    不抛异常，照常返回 200 与 state/reply。
     """
     if not isinstance(message, str) or not message.strip():
         raise ValueError("message 必须是非空字符串")
+    if session_id is not None and (not isinstance(session_id, str) or not session_id.strip()):
+        raise ValueError("session_id 必须是 null 或非空字符串")
+    if confirmation_id is not None and (not isinstance(confirmation_id, str) or not confirmation_id.strip()):
+        raise ValueError("confirmation_id 必须是 null 或非空字符串")
+    if session_id is None and confirmation_id is not None:
+        raise ValueError("首轮请求不应带 confirmation_id")
     if session_id is None:
         s = STORE.create()
         resp = s.start(message.strip())
     else:
-        s = STORE.get(session_id)
+        s = STORE.get(session_id.strip())
         if s is None:
             raise SessionNotFound(session_id)
-        resp = s.handle(message.strip(), confirmation_id=confirmation_id)
+        resp = s.handle(message.strip(), confirmation_id=confirmation_id.strip() if confirmation_id else None)
     if resp["state"] in TERMINAL:
         STORE.remove(s.sid)     # T20：终态会话即结束，后续请求按 404 处理，须重新发起
     return resp
+
+
+# ---------- HTTP 层：标准库 http.server，POST /api/chat（《接口约定》第二、四节） ----------
+
+def _parse_request(raw):
+    """请求体 → (session_id, message, confirmation_id)；不合约定即 ValueError（→ 422）。"""
+    try:
+        body = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValueError("请求体不是 UTF-8 JSON")
+    if not isinstance(body, dict):
+        raise ValueError("请求体必须是 JSON 对象")
+    return body.get("session_id"), body.get("message"), body.get("confirmation_id")
+
+
+class ChatHandler(BaseHTTPRequestHandler):
+    """POST /api/chat：200 返回会话八字段响应；422/404/409 返回 {code, reply}。"""
+
+    def _send(self, status, payload):
+        data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        if urlsplit(self.path).path.rstrip("/") != "/api/chat":
+            return self._send(404, {"code": "NOT_FOUND", "reply": "接口不存在。"})
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if length <= 0 or length > 65536:
+            return self._send(422, ERR_BAD_REQUEST)
+        try:
+            sid, message, cid = _parse_request(self.rfile.read(length))
+            resp = chat(sid, message, cid)
+        except ValueError:
+            return self._send(422, ERR_BAD_REQUEST)
+        except SessionNotFound:
+            return self._send(404, ERR_SESSION_NOT_FOUND)
+        except StaleConfirmation:
+            return self._send(409, ERR_STALE_CONFIRMATION)
+        except Exception:       # noqa: BLE001 —— 兜底，避免工作线程/逻辑异常让连接直接断掉
+            return self._send(500, {"code": "INTERNAL_ERROR", "reply": "服务出了点问题，请稍后再试。"})
+        return self._send(200, resp)
+
+
+def _make_server(host="127.0.0.1", port=8000):
+    return ThreadingHTTPServer((host, port), ChatHandler)
+
+
+def _post_json(url, payload):
+    """自测/冒烟用：POST 一段 JSON（或原始字节），返回 (HTTP 状态码, 响应字典)。"""
+    import urllib.error
+    import urllib.request
+    data = payload if isinstance(payload, (bytes, bytearray)) else json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=bytes(data), headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            return resp.status, json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read().decode("utf-8"))
+
+
+def serve(port=8000, host="127.0.0.1"):
+    """启动 HTTP 服务：POST http://<host>:<port>/api/chat（单进程多线程，会话存内存）。"""
+    srv = _make_server(host, port)
+    print(f"POST http://{host}:{port}/api/chat （Ctrl+C 停止）")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
 
 
 # ---------- 状态迁移自测（T01～T20 主路径） ----------
@@ -800,6 +932,12 @@ def _selftest():
         r = s.handle("确认")
         expect(r["state"] == COMPLETED, f"T14 应在 COMPLETED，实际 {r['state']}")
         expect("复 诊 事 项 卡 片" in r["reply"] and "预约号：AP001" in r["reply"], "卡片未输出")
+        card = r["card"]
+        expect(card is not None and set(card) == set(CARD_FIELDS), f"完成后 card 应含十一字段：{card}")
+        expect(card["hospital"] == "市第一人民医院" and card["dept"] == "心血管内科", f"卡片医院/科室不对：{card}")
+        expect(card["appoint_date"] == "2026-12-22" and card["appoint_time"] == "09:30" and card["appoint_id"] == "AP001", f"卡片预约信息不对：{card}")
+        expect(bool(card["materials"]) and bool(card["depart_time"]) and card["transport"] == "公交" and isinstance(card["duration_min"], int), f"卡片材料/出行字段不对：{card}")
+        expect(card["remind"] == "已创建" and card["notify_status"] == "已发送", f"卡片提醒/通知字段不对：{card}")
         expect(len(tools.APPOINTMENTS) == 1 and len(tools.CREATED_SCHEDULES) == 2 and len(tools.NOTIFY_LOG) == 1, "三项写操作次数不对")
         expect(any(tr["t"] == "T20" for tr in s.transitions), "终态应记 T20")
         finish(s)
@@ -833,6 +971,10 @@ def _selftest():
         r = s.handle("先不办")
         expect(r["state"] == COMPLETED, f"T10 现行口径出卡后应在 COMPLETED，实际 {r['state']}")
         expect("好，那这个号先不约了" in r["reply"] and "预约号：未预约" in r["reply"], "应输出拒绝话术与未预约卡片")
+        card = r["card"]
+        expect(card is not None and set(card) == set(CARD_FIELDS), f"T10 出卡后 card 应含十一字段：{card}")
+        expect(card["appoint_id"] is None and card["appoint_date"] == "2026-12-22" and card["appoint_time"] == "09:30", f"T10 卡片预约号应为空：{card}")
+        expect(card["remind"] == "用户已取消" and card["notify_status"] == "未发送", f"T10 卡片应如实标注跳过项：{card}")
         expect(len(tools.APPOINTMENTS) == 0 and len(tools.CREATED_SCHEDULES) == 0 and len(tools.NOTIFY_LOG) == 0, "拒绝提交预约不得产生任何写记录")
         expect("T10" in s.codes(), f"应记 T10：{s.codes()}")
         finish(s)
@@ -863,8 +1005,53 @@ def _selftest():
         s.handle("行")                  # 进入 CHECKING，暂停在“您选哪个？”
         r = s.handle("算了不办了")
         expect(r["state"] == CANCELLED and "不办了" in r["reply"], f"T19 应在 CANCELLED：{r['state']} {r['reply'][:40]}")
-        expect(r["options"] == [] and r["confirmation_id"] is None, "取消后不应再有选项或确认标识")
+        expect(r["options"] == [] and r["confirmation_id"] is None and r["card"] is None, "取消后不应再有选项、确认标识或卡片")
         expect(len(tools.APPOINTMENTS) == 0, "取消前未确认，不得有写入")
+        finish(s)
+
+    def sc_cancel_at_confirm():
+        """T19：确认页上用户说“不办了”→ 整体取消（不是单项拒绝），挂起的写操作作废。"""
+        s, r = go_book_confirm()
+        r = s.handle("不办了")
+        expect(r["state"] == CANCELLED and "不办了" in r["reply"], f"确认页整体取消应在 CANCELLED：{r['state']} {r['reply'][:40]}")
+        expect(r["need_confirmation"] is False and r["confirmation_id"] is None and r["options"] == [], "取消后挂起确认应作废")
+        expect(r["card"] is None, "整体取消不出卡片")
+        expect(len(tools.APPOINTMENTS) == 0 and len(tools.CREATED_SCHEDULES) == 0 and len(tools.NOTIFY_LOG) == 0, "整体取消不得执行挂起的写操作")
+        expect("T19" in s.codes() and "T12" not in s.codes(), f"应记 T19 且不得记 T12：{s.codes()}")
+        finish(s)
+
+    def sc_cid():
+        """409：confirmation_id 与当前待确认项绑定；复用、乱填、改参数作废后回传旧值 → StaleConfirmation。"""
+        s, r = go_book_confirm()
+        expect(r["confirmation_id"] == "C01", f"首个确认标识应为 C01：{r['confirmation_id']}")
+        r = s.handle("确认", confirmation_id="C01")
+        expect(r["state"] == CONFIRMING and r["confirmation_id"] == "C02", f"带当前标识应正常推进到提醒确认：{r['state']} {r['confirmation_id']}")
+        for bad in ("C01", "C99"):
+            try:
+                s.handle("确认", confirmation_id=bad)
+                raise AssertionError(f"回传 {bad} 应抛 StaleConfirmation")
+            except StaleConfirmation:
+                pass
+        expect(s.state == CONFIRMING and s.pending["confirmation_id"] == "C02" and len(tools.CREATED_SCHEDULES) == 0,
+               "409 不得推进状态或执行写操作")
+        r = s.handle("先不办", confirmation_id="C02")
+        expect(r["state"] == COMPLETED and r["card"] is not None and r["card"]["remind"] == "用户已取消",
+               f"带有效标识拒绝提醒：通知已按计划跳过，应直接出卡完成：{r['state']}")
+        expect("T09" in s.codes(), f"拒绝提醒应记 T09：{s.codes()}")
+        finish(s)
+        # T11 改参数作废旧标识：回 PLANNING 重走 CHECKING 后，旧标识回传 → 409
+        s, r = go_book_confirm()
+        r = s.handle("换一个时间", confirmation_id="C01")
+        expect(r["state"] == PLANNING and r["confirmation_id"] is None, f"确认页带有效标识改参数应 T11 回 PLANNING：{r['state']}")
+        r = s.handle("行")
+        r = s.handle("09:30")
+        expect(r["state"] == CONFIRMING and r["confirmation_id"] == "C02", f"改参数重选时段后应发新标识：{r['state']} {r['confirmation_id']}")
+        try:
+            s.handle("确认", confirmation_id="C01")
+            raise AssertionError("改参数后旧标识不应再生效")
+        except StaleConfirmation:
+            pass
+        expect(len(tools.APPOINTMENTS) == 0, "旧标识被拒时不得下单")
         finish(s)
 
     def sc_t11():
@@ -896,6 +1083,7 @@ def _selftest():
             r = s.handle("确认")
             expect(r["state"] == FAILED and r["options"] == ["再试一次", "换一个时间", "先不办了"], f"T15 后应在 FAILED 并给三个选项：{r['state']} {r['options']}")
             expect("预约没成功" in r["reply"] and len(tools.APPOINTMENTS) == 0, "失败时不得建预约")
+            expect(r["card"] is None, "未出卡时 card 应为 None")
             r = s.handle("再试一次")
             expect(r["state"] == CONFIRMING and "要建两个提醒" in r["reply"] and r["confirmation_id"] == "C02", f"T17 重试成功应继续到提醒确认：{r['state']} {r['confirmation_id']}")
             expect(len(tools.APPOINTMENTS) == 1, "重试后应只有一条预约记录")
@@ -949,16 +1137,59 @@ def _selftest():
             tools.appointment_book = orig_book
         finish(s)
 
+    def sc_http():
+        """HTTP 层：真起一个本地服务走 POST /api/chat，核对 200（八字段 + card 十一字段）/422/404/409。"""
+        srv = _make_server("127.0.0.1", 0)
+        port = srv.server_address[1]
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{port}/api/chat"
+        try:
+            reset()
+            st, r = _post_json(url, {"session_id": None, "message": "下周二去市第一人民医院心内科复诊，可以换日子", "confirmation_id": None})
+            expect(st == 200 and set(r) == set(RESP_FIELDS), f"首轮应 200 且固定八字段：{st} {sorted(r)}")
+            expect(r["state"] == COLLECTING and r["session_id"] and r["card"] is None and r["plan"] == [], f"首轮响应不对：{r}")
+            sid = r["session_id"]
+            for ans in ("不用陪", "不用告诉", "行", "09:30"):
+                st, r = _post_json(url, {"session_id": sid, "message": ans, "confirmation_id": None})
+                expect(st == 200, f"“{ans}” 应返回 200：{st} {r}")
+            expect(r["state"] == CONFIRMING and r["need_confirmation"] and r["confirmation_id"] == "C01", f"选完时段应到确认页：{r['state']} {r['confirmation_id']}")
+            st, r = _post_json(url, {"session_id": sid, "message": "确认", "confirmation_id": "C01"})
+            expect(st == 200 and r["state"] == CONFIRMING and r["confirmation_id"] == "C02", f"带 C01 确认应到提醒确认：{st} {r}")
+            st, r = _post_json(url, {"session_id": sid, "message": "确认", "confirmation_id": "C01"})
+            expect(st == 409 and r == ERR_STALE_CONFIRMATION, f"复用 C01 应 409 STALE_CONFIRMATION：{st} {r}")
+            st, r = _post_json(url, {"session_id": sid, "message": "确认", "confirmation_id": "C02"})
+            expect(st == 200 and r["state"] == COMPLETED, f"带 C02 确认应完成（通知已按计划跳过）：{st} {r}")
+            expect(r["card"] is not None and set(r["card"]) == set(CARD_FIELDS) and r["card"]["appoint_id"] == "AP001", f"完成响应应带十一字段卡片：{r['card']}")
+            expect(r["card"]["remind"] == "已创建" and r["card"]["notify_status"] == "未通知", f"卡片提醒/通知不对：{r['card']}")
+            expect(len(r["plan"]) == 9 and all(p["status"] in ("已完成", "已跳过") for p in r["plan"]), f"完成时 plan 应为九步全量：{r['plan']}")
+            st, r = _post_json(url, {"session_id": sid, "message": "确认", "confirmation_id": "C02"})
+            expect(st == 404 and r == ERR_SESSION_NOT_FOUND, f"终态会话再请求应 404：{st} {r}")
+            for bad in (b"not json", {}, {"session_id": None, "message": ""}, {"session_id": None, "message": "  "},
+                        {"session_id": None, "message": 5}, {"session_id": 5, "message": "你好"},
+                        {"session_id": None, "message": "你好", "confirmation_id": "C01"}):
+                st, r = _post_json(url, bad)
+                expect(st == 422 and r == ERR_BAD_REQUEST, f"非法请求应 422 BAD_REQUEST：{bad!r} → {st} {r}")
+            st, r = _post_json(url, {"session_id": "S999", "message": "你好", "confirmation_id": None})
+            expect(st == 404 and r == ERR_SESSION_NOT_FOUND, f"不存在的会话应 404：{st} {r}")
+            st, r = _post_json(url.replace("/api/chat", "/api/other"), {"session_id": None, "message": "你好"})
+            expect(st == 404, f"未知路径应 404：{st}")
+        finally:
+            srv.shutdown()
+            srv.server_close()
+
     scenarios = [
         ("完整办理：无号→备选→冲突改期→三项确认→出卡（T01/T03/T04/T06/T07/T08/T12/T13/T14/T20）", sc_full),
         ("计划改“不用告诉”+ 提醒确认被拒只跳过（T05/T09）", sc_skip),
         ("拒绝提交预约不产生写记录（T10）", sc_reject_book),
         ("确认页上紧急中断，挂起确认作废（T02）", sc_emergency_in_confirm),
         ("CHECKING 阶段整体取消（T19）", sc_cancel),
+        ("确认页整体取消“不办了”（T19）", sc_cancel_at_confirm),
         ("确认页要求换时间，回 PLANNING 重走 CHECKING（T11）", sc_t11),
+        ("confirmation_id 绑定校验：复用/乱填/改参数作废回 409（StaleConfirmation）", sc_cid),
         ("预约明确失败后重试一次成功并走完后续（T15/T17）", sc_t15_t17),
         ("失败后改方案，作废已选时段并重新查号（T18）", sc_t18),
         ("写操作结果不明：先查证、禁止自动重试（T16）", sc_t16),
+        ("HTTP POST /api/chat：200（含 card 十一字段）/422/404/409", sc_http),
     ]
     for name, fn in scenarios:
         try:
@@ -988,7 +1219,8 @@ def _selftest():
     ok_all = all(ok for _, ok, _ in checks) and not missing
     if missing:
         print("\n未覆盖：" + "、".join(missing))
-    print("\n结果：" + ("全部通过，T01～T20 主路径均已覆盖" if ok_all else "存在失败或未覆盖项"))
+    print("\n结果：" + ("全部通过，T01～T20 主路径均已覆盖；HTTP 200/422/404/409 冒烟通过"
+                       if ok_all else "存在失败或未覆盖项"))
     return 0 if ok_all else 1
 
 
@@ -996,4 +1228,7 @@ if __name__ == "__main__":
     import sys
     if len(sys.argv) > 1 and sys.argv[1] == "selftest":
         sys.exit(_selftest())
-    print("用法：python backend/api.py selftest")
+    if len(sys.argv) > 1 and sys.argv[1] == "serve":
+        serve(port=int(sys.argv[2]) if len(sys.argv) > 2 else 8000)
+        sys.exit(0)
+    print("用法：python backend/api.py selftest | serve [端口，默认 8000]")

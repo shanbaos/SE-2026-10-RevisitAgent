@@ -319,6 +319,8 @@ class Agent:
         )
         if tp["ok"]:
             self.result["depart_time"] = tp["depart_time"]
+            self.result["transport"] = "公交"            # 事项卡片字段（docs/02 2.4.2）
+            self.result["duration_min"] = tp["duration_min"]
             self.say(f"路上大概{tp['duration_min']}分钟，留{tp['reserve_min']}分钟候诊，"
                      f"建议您{tp['depart_time'][-5:]}出门。")
         else:
