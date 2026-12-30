@@ -9,12 +9,15 @@ const messages = ref([{ id: 0, role: 'assistant', text: '您好，我可以帮�
 const waiting = ref(false)
 const error = ref('')
 const uncertain = ref(false)
+const stalePlan = ref(false)
+const optionPage = ref(0)
 const largeCard = ref(false)
 const chatEnd = ref(null)
 const inputRef = ref(null)
 let id = 1
 const locked = computed(() => waiting.value || uncertain.value)
-const options = computed(() => (current.value?.options || []).slice(0, 2))
+const allOptions = computed(() => current.value?.options || [])
+const options = computed(() => allOptions.value.slice(optionPage.value * 2, optionPage.value * 2 + 2))
 const cardFields = computed(() => {
   const c = current.value?.card
   if (!c) return []
@@ -41,10 +44,20 @@ async function submit(text = input.value) {
     const response = await sendChat(makeRequest(session.value, value, token))
     session.value = response.session_id
     current.value = response
+    stalePlan.value = false
+    optionPage.value = 0
     messages.value.push({ id: id++, role: 'assistant', text: maskSensitive(response.reply) })
   } catch (e) {
     error.value = maskSensitive(e.message || '连接失败，请检查服务是否启动。')
-    if (!e.code || ['STALE_CONFIRMATION', 'SESSION_NOT_FOUND'].includes(e.code)) {
+    if (e.status === 409 && e.code === 'STALE_CONFIRMATION') {
+      if (current.value) current.value = { ...current.value, need_confirmation: false, confirmation_id: null, options: [] }
+      optionPage.value = 0
+      stalePlan.value = true
+      error.value += ' 原计划可能已过期，请输入您的新安排并重新核对。'
+    } else if (e.status === 404 && e.code === 'SESSION_NOT_FOUND') {
+      uncertain.value = true
+      error.value += ' 请先核对已办事项，再重新开始。'
+    } else if (!(e.status === 422 && e.code === 'BAD_REQUEST')) {
       uncertain.value = true
       error.value += ' 操作结果可能未返回，请先核对已办事项，再重新开始。'
     }
@@ -61,7 +74,7 @@ function simulateVoice() {
 }
 function reset() {
   if (!window.confirm('开始新的办理前，请先核对之前是否已预约、设置提醒或通知家属。确定开始新办理吗？')) return
-  session.value = null; current.value = null; input.value = ''; error.value = ''; uncertain.value = false; largeCard.value = false
+  session.value = null; current.value = null; input.value = ''; error.value = ''; uncertain.value = false; stalePlan.value = false; optionPage.value = 0; largeCard.value = false
   messages.value = [{ id: id++, role: 'assistant', text: '您好，请告诉我您想怎么安排复诊。' }]
 }
 </script>
@@ -78,12 +91,12 @@ function reset() {
           <p v-if="waiting" class="pending" role="status">正在处理，请稍等…</p><div ref="chatEnd"></div>
         </div>
         <div v-if="current?.need_confirmation" class="confirmation" role="region" aria-label="等待您的确认"><strong>请仔细核对上面的内容</strong><p>每项操作都需要您单独决定。请回复“确认”，或输入您的想法。</p></div>
-        <div v-if="error" class="error" role="alert"><strong>暂时无法继续</strong><p>{{ error }}</p></div>
-        <div v-if="options.length && !locked" class="options" aria-label="快捷回答"><button v-for="option in options" :key="option" type="button" class="option" @click="submit(option)">{{ maskSensitive(option) }}</button></div>
+        <div v-if="error" class="error" role="alert"><strong>{{ stalePlan ? '请重新核对' : '暂时无法继续' }}</strong><p>{{ error }}</p></div>
+        <div v-if="options.length && !locked" class="options" aria-label="快捷回答"><button v-for="option in options" :key="option" type="button" class="option" @click="submit(option)">{{ maskSensitive(option) }}</button><button v-if="allOptions.length > 2" type="button" class="option" @click="optionPage = optionPage === 0 ? 1 : 0">{{ optionPage === 0 ? '查看更多选择' : '返回前面选择' }}</button></div>
         <form class="composer" @submit.prevent="submit()"><label for="message">请输入您的回答</label><textarea id="message" ref="inputRef" v-model="input" :disabled="locked" rows="2" placeholder="例如：我想安排复诊"></textarea><div class="actions"><button class="secondary" type="button" :disabled="locked" @click="simulateVoice">模拟语音输入</button><button class="primary" type="submit" :disabled="locked || !input.trim()">发送</button></div><p class="help">模拟语音会填入示例文字，您可以修改后再发送。</p></form>
       </section>
       <aside class="side" aria-label="办理进度与结果">
-        <section class="plan"><p class="eyebrow">您的办理进度</p><h2>复诊计划</h2><p v-if="!current?.plan?.length" class="muted">告诉我您的需求后，计划会显示在这里。</p><ol v-else><li v-for="(step, index) in current.plan" :key="index"><span>{{ maskSensitive(step.name) }}</span><strong>{{ maskSensitive(step.status) }}</strong></li></ol></section>
+        <section class="plan"><p class="eyebrow">您的办理进度</p><h2>复诊计划</h2><p v-if="stalePlan" class="error" role="status">以下为之前的计划，可能已过期，请以重新核对后的内容为准。</p><p v-if="!current?.plan?.length" class="muted">告诉我您的需求后，计划会显示在这里。</p><ol v-else><li v-for="(step, index) in current.plan" :key="index"><span>{{ maskSensitive(step.name) }}</span><strong>{{ maskSensitive(step.status) }}</strong></li></ol></section>
         <section v-if="cardFields.length" :class="['card', { enlarged: largeCard }]" aria-labelledby="card-title"><div class="card-head"><div><p class="eyebrow">请保存好这份信息</p><h2 id="card-title">复诊事项卡</h2></div><button type="button" class="secondary" @click="largeCard = !largeCard">{{ largeCard ? '恢复字号' : '放大文字' }}</button></div><dl><div v-for="[label, value] in cardFields" :key="label"><dt>{{ label }}</dt><dd>{{ maskSensitive(value) }}</dd></div></dl><p class="help">请以医院实际通知为准。</p></section>
       </aside>
     </main>

@@ -9,10 +9,10 @@ export function makeRequest(sessionId, message, confirmationId) {
 }
 
 export function validateResponse(data) {
-  if (!data || typeof data.session_id !== 'string' || typeof data.state !== 'string' || typeof data.reply !== 'string' || !Array.isArray(data.options) || !Array.isArray(data.plan) || typeof data.need_confirmation !== 'boolean') {
+  if (!data || typeof data.session_id !== 'string' || !data.session_id || typeof data.state !== 'string' || typeof data.reply !== 'string' || !Array.isArray(data.options) || !data.options.every(option => typeof option === 'string') || !Array.isArray(data.plan) || !data.plan.every(step => step && typeof step.name === 'string' && typeof step.status === 'string') || typeof data.need_confirmation !== 'boolean' || !Object.hasOwn(data, 'card') || (data.card !== null && (typeof data.card !== 'object' || Array.isArray(data.card))) || !Object.hasOwn(data, 'confirmation_id') || (data.confirmation_id !== null && (typeof data.confirmation_id !== 'string' || !data.confirmation_id))) {
     throw new Error('返回的数据不完整，请联系工作人员。')
   }
-  if (data.need_confirmation && !data.confirmation_id) throw new Error('确认信息不完整，请联系工作人员。')
+  if ((data.need_confirmation && !data.confirmation_id) || (!data.need_confirmation && data.confirmation_id !== null)) throw new Error('确认信息不完整，请联系工作人员。')
   return data
 }
 
@@ -23,6 +23,7 @@ export async function sendChat(payload, fetcher = fetch) {
   if (!res.ok) {
     const err = new Error(data.reply || '服务暂时不可用，请联系工作人员。')
     err.code = data.code
+    err.status = res.status
     throw err
   }
   return validateResponse(data)

@@ -1,0 +1,5 @@
+/* Keep informational text at least 32px and preserve the base size on narrow screens. */
+.help, .service-label, .plan li strong { font-size: 1rem; }
+@media (max-width: 1050px) {
+  :root { font-size: 32px; }
+}

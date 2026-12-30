@@ -15,6 +15,15 @@ test('an unsuccessful request is not automatically retried', async () => {
   assert.equal(calls, 1)
 })
 test('invalid confirmation response fails closed', async () => {
-  const result = {session_id:'S1', state:'CONFIRMING', reply:'确认吗', options:[], plan:[], need_confirmation:true, confirmation_id:null}
+  const result = {session_id:'S1', state:'CONFIRMING', reply:'确认吗', options:[], plan:[], card:null, need_confirmation:true, confirmation_id:null}
   await assert.rejects(sendChat({}, async () => ({ok:true,json:async()=>result})), /确认信息不完整/)
+})
+test('response must contain a card and a typed confirmation id', async () => {
+  const base = {session_id:'S1', state:'COLLECTING', reply:'请说明', options:[], plan:[], need_confirmation:false, confirmation_id:null, card:null}
+  for (const response of [{...base, card:[]}, {...base, confirmation_id:12}, Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'card'))]) {
+    await assert.rejects(sendChat({}, async () => ({ok:true,json:async()=>response})), /返回的数据不完整/)
+  }
+})
+test('structured errors preserve HTTP status and code', async () => {
+  await assert.rejects(sendChat({}, async () => ({ok:false,status:409,json:async()=>({code:'STALE_CONFIRMATION',reply:'计划已变化'})})), err => err.status === 409 && err.code === 'STALE_CONFIRMATION')
 })
