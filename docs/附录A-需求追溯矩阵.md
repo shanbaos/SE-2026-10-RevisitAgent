@@ -11,7 +11,7 @@
 | FR-01 需求受理 | 1.3 / UC-01 | 2.2 功能模块设计＋2.5 输入区 | `agent.py` `understand()` | TC-01（三种输入方式待补） | 通过 | `tests/artifacts/TC-01.txt` |
 | FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-02、TC-03 | 通过 | `tests/artifacts/TC-02.txt`、`TC-03.txt` |
 | FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
-| FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()` | TC-04（仅跳过提醒，改约未测） | 待核验 | `tests/artifacts/TC-04.txt` |
+| FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()`（跳过）；`tools.py` `appointment_cancel()`／`appointment_change()`（取消、改约） | TC-04、TC-21、TC-22、TC-22a（TC-21／22／22a 待 D 补） | 待核验 | `tests/artifacts/TC-04.txt`；工具层自测 `tests/smoke_change_cancel.py` |
 | FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05、TC-19 | 正常路径通过；异常识别分支原有 BUG-006，TC-19 为对应回归用例 | `tests/artifacts/TC-05.txt`、`tests/artifacts/TC-19.txt` |
 | FR-06 预约提交 | 1.3 / UC-05 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
 | FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-11、TC-12 | 通过（正常路径 TC-11、异常分支 TC-12 均通过；BUG-007 已于 PR #10 修复，TC-12 转为回归用例） | `tests/artifacts/TC-11.txt`、`TC-12.txt` |
@@ -68,3 +68,4 @@
 | 2026-12-26 | v0.7 | 按D第二批用例（TC-11~TC-18）回填 FR-07/09/11/12 四行：FR-07、FR-11 因异常分支未通过挂 BUG-007、BUG-008，FR-09、FR-12 通过 | 赵逸静（A） |
 | 2026-12-30 | v0.8 | FR-05 测试列补 TC-19 并挂证据；NFR-07 口径改为“部分异常分支已由 TC-12/14/16 覆盖，自动重试与超时注入仍未实现” | 赵逸静（A） |
 | 2026-12-30 | v0.9 | PR #10 合并后更新 FR-07、FR-11 为通过，并注明 TC-12、TC-16 转为回归用例 | 赵逸静（A） |
+| 2026-12-30 | v0.10 | FR-04 实现位置补 `appointment_cancel`／`appointment_change`，测试列补 TC-21（取消预约）、TC-22（改约）、TC-22a（改约撞号）；状态仍为待核验，待 D 补用例后再改 | 赵逸静（A） |
