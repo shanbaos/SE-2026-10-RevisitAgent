@@ -12,6 +12,9 @@ const uncertain = ref(false)
 const stalePlan = ref(false)
 const optionPage = ref(0)
 const largeCard = ref(false)
+const cardView = ref(false)
+const cardViewHeading = ref(null)
+const openCardButton = ref(null)
 const chatEnd = ref(null)
 const inputRef = ref(null)
 let id = 1
@@ -72,15 +75,32 @@ function simulateVoice() {
   input.value = '我想去市第一人民医院心血管内科复诊。'
   inputRef.value?.focus()
 }
+async function showCard() {
+  cardView.value = true
+  await nextTick()
+  cardViewHeading.value?.focus()
+}
+async function returnToChat() {
+  cardView.value = false
+  await nextTick()
+  openCardButton.value?.focus()
+}
 function reset() {
   if (!window.confirm('开始新的办理前，请先核对之前是否已预约、设置提醒或通知家属。确定开始新办理吗？')) return
-  session.value = null; current.value = null; input.value = ''; error.value = ''; uncertain.value = false; stalePlan.value = false; optionPage.value = 0; largeCard.value = false
+  session.value = null; current.value = null; input.value = ''; error.value = ''; uncertain.value = false; stalePlan.value = false; optionPage.value = 0; largeCard.value = false; cardView.value = false
   messages.value = [{ id: id++, role: 'assistant', text: '您好，请告诉我您想怎么安排复诊。' }]
 }
 </script>
 
 <template>
   <div class="page">
+    <main v-if="cardView && cardFields.length" class="card-focus" aria-labelledby="focus-card-title" @keydown.esc="returnToChat">
+      <div class="focus-heading"><div><p class="eyebrow">您的复诊信息</p><h1 id="focus-card-title" ref="cardViewHeading" tabindex="-1">复诊事项卡</h1></div><div class="focus-actions"><button type="button" class="secondary" @click="largeCard = !largeCard">{{ largeCard ? '恢复字号' : '放大文字' }}</button><button type="button" class="primary" @click="returnToChat">返回对话</button></div></div>
+      <p v-if="stalePlan" class="error" role="status">这些信息可能已经过期，请返回对话重新核对。</p>
+      <dl :class="['focus-fields', { enlarged: largeCard }]"><div v-for="[label, value] in cardFields" :key="label"><dt>{{ label }}</dt><dd>{{ maskSensitive(value) }}</dd></div></dl>
+      <p class="help">请以医院实际通知为准。</p>
+    </main>
+    <template v-else>
     <header class="top"><div><p class="eyebrow">复诊事项协同办理</p><h1>复诊小帮手</h1></div><button class="text-button" type="button" @click="reset">重新开始</button></header>
     <main class="layout">
       <section class="conversation" aria-labelledby="chat-title">
@@ -97,8 +117,9 @@ function reset() {
       </section>
       <aside class="side" aria-label="办理进度与结果">
         <section class="plan"><p class="eyebrow">您的办理进度</p><h2>复诊计划</h2><p v-if="stalePlan" class="error" role="status">以下为之前的计划，可能已过期，请以重新核对后的内容为准。</p><p v-if="!current?.plan?.length" class="muted">告诉我您的需求后，计划会显示在这里。</p><ol v-else><li v-for="(step, index) in current.plan" :key="index"><span>{{ maskSensitive(step.name) }}</span><strong>{{ maskSensitive(step.status) }}</strong></li></ol></section>
-        <section v-if="cardFields.length" :class="['card', { enlarged: largeCard }]" aria-labelledby="card-title"><div class="card-head"><div><p class="eyebrow">请保存好这份信息</p><h2 id="card-title">复诊事项卡</h2></div><button type="button" class="secondary" @click="largeCard = !largeCard">{{ largeCard ? '恢复字号' : '放大文字' }}</button></div><dl><div v-for="[label, value] in cardFields" :key="label"><dt>{{ label }}</dt><dd>{{ maskSensitive(value) }}</dd></div></dl><p class="help">请以医院实际通知为准。</p></section>
+        <section v-if="cardFields.length" :class="['card', { enlarged: largeCard }]" aria-labelledby="card-title"><div class="card-head"><div><p class="eyebrow">请保存好这份信息</p><h2 id="card-title">复诊事项卡</h2></div><button type="button" class="secondary" @click="largeCard = !largeCard">{{ largeCard ? '恢复字号' : '放大文字' }}</button></div><dl><div v-for="[label, value] in cardFields" :key="label"><dt>{{ label }}</dt><dd>{{ maskSensitive(value) }}</dd></div></dl><p class="help">请以医院实际通知为准。</p><button ref="openCardButton" type="button" class="secondary card-focus-button" @click="showCard">单独查看事项卡</button></section>
       </aside>
     </main>
+    </template>
   </div>
 </template>

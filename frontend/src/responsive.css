@@ -1,5 +1,15 @@
 /* Keep informational text at least 32px and preserve the base size on narrow screens. */
 .help, .service-label, .plan li strong { font-size: 1rem; }
+.card-focus { background: #fff; border: 2px solid #679b83; border-radius: 16px; padding: 28px; }
+.focus-heading, .focus-actions { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+.focus-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; margin: 20px 0 0; }
+.focus-fields div { border-top: 1px solid #d6e1db; padding: 8px 0; min-width: 0; }
+.focus-fields dt { color: #28584b; font-weight: 700; }
+.focus-fields dd { margin: 0; overflow-wrap: anywhere; }
+.focus-fields.enlarged { font-size: 1.5rem; }
+.card-focus-button { margin-top: 18px; }
+@media (max-width: 700px) { .focus-fields { grid-template-columns: 1fr; } .card-focus { padding: 20px; } }
+@media (prefers-color-scheme: dark) { .card-focus { background: #21332d; border-color: #58776a; } .focus-fields dt { color: #b5e8ce; } }
 @media (max-width: 1050px) {
   :root { font-size: 32px; }
 }
