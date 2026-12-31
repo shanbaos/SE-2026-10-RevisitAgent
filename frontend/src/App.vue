@@ -19,7 +19,7 @@ const chatEnd = ref(null)
 const inputRef = ref(null)
 let id = 1
 const locked = computed(() => waiting.value || uncertain.value)
-const allOptions = computed(() => current.value?.options || [])
+const allOptions = computed(() => current.value?.options || (session.value === null ? ['我想复诊'] : []))
 const options = computed(() => allOptions.value.slice(optionPage.value * 2, optionPage.value * 2 + 2))
 const cardFields = computed(() => {
   const c = current.value?.card
