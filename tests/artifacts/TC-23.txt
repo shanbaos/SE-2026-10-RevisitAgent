@@ -53,16 +53,16 @@
 【助手】==================================
 
 —— 工具调用轨迹（真实入参与返回，作为可追溯证据）——
-  [1] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
-  [2] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
-  [3] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
-  [4] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
-  [5] 17:18:50 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
-  [6] 17:18:50 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
-  [7] 17:18:50 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
-  [8] 17:18:50 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
-  [9] 17:18:50 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
-  [10] 17:18:50 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
+  [1] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
+  [2] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
+  [3] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
+  [4] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
+  [5] 19:30:31 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
+  [6] 19:30:31 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
+  [7] 19:30:31 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
+  [8] 19:30:31 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
+  [9] 19:30:31 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
+  [10] 19:30:31 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
 
 [核对] 落到 12-24 14:00：是；是否下单：是；是否追问没听清：否；预约记录数：1
 
@@ -121,16 +121,16 @@
 【助手】==================================
 
 —— 工具调用轨迹（真实入参与返回，作为可追溯证据）——
-  [1] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
-  [2] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
-  [3] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
-  [4] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
-  [5] 17:18:50 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
-  [6] 17:18:50 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
-  [7] 17:18:50 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
-  [8] 17:18:50 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
-  [9] 17:18:50 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
-  [10] 17:18:50 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
+  [1] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
+  [2] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
+  [3] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
+  [4] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
+  [5] 19:30:31 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
+  [6] 19:30:31 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
+  [7] 19:30:31 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
+  [8] 19:30:31 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
+  [9] 19:30:31 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
+  [10] 19:30:31 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
 
 [核对] 落到 12-24 14:00：是；是否下单：是；是否追问没听清：否；预约记录数：1
 
@@ -189,15 +189,15 @@
 【助手】==================================
 
 —— 工具调用轨迹（真实入参与返回，作为可追溯证据）——
-  [1] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
-  [2] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
-  [3] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
-  [4] 17:18:50 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
-  [5] 17:18:50 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
-  [6] 17:18:50 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
-  [7] 17:18:50 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
-  [8] 17:18:50 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
-  [9] 17:18:50 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
-  [10] 17:18:50 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
+  [1] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-23', 'date_to': '2026-12-23'}) -> {'ok': True, 'available': False, 'slots': []}
+  [2] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-22', 'date_to': '2026-12-22'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-22-0900', 'start': '09:00', 'end': '09:20', 'doctor': '张医生'}, {'slot_id': 'D01-2026-12-22-0930', 'start': '09:30', 'end': '09:50', 'doctor': '张医生'}]}
+  [3] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-24-1400', 'start': '14:00', 'end': '14:20', 'doctor': '李医生'}]}
+  [4] 19:30:31 appointment_search({'hospital_id': 'H01', 'dept_id': 'D01', 'date_from': '2026-12-25', 'date_to': '2026-12-25'}) -> {'ok': True, 'available': True, 'slots': [{'slot_id': 'D01-2026-12-25-1000', 'start': '10:00', 'end': '10:20', 'doctor': '王医生'}]}
+  [5] 19:30:31 schedule_query({'user_id': 'U01', 'date_from': '2026-12-24', 'date_to': '2026-12-24'}) -> {'ok': True, 'items': [{'schedule_id': 'S01', 'title': '社区体检', 'start': '2026-12-22 08:00', 'end': '2026-12-22 09:20'}, {'schedule_id': 'S02', 'title': '老年大学书法课', 'start': '2026-12-24 14:00', 'end': '2026-12-24 16:00'}]}
+  [6] 19:30:31 docs_check({'dept_id': 'D01', 'appoint_type': '复诊'}) -> {'ok': True, 'items': ['医保卡', '身份证', '上次的化验单', '既往病历本']}
+  [7] 19:30:31 travel_plan({'origin': '家（解放大道某小区）', 'dest': '解放大道100号', 'appoint_time': '2026-12-24 14:00', 'mode': '公交'}) -> {'ok': True, 'duration_min': 50, 'reserve_min': 30, 'depart_time': '2026-12-24 12:40'}
+  [8] 19:30:31 appointment_book({'user_id': 'U01', 'slot_id': 'D01-2026-12-24-1400'}) -> {'ok': True, 'appoint_id': 'AP001', 'dup': False}
+  [9] 19:30:31 schedule_create({'user_id': 'U01', 'title': '复诊提醒', 'when': '2026-12-23 20:00', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS01'}
+  [10] 19:30:31 schedule_create({'user_id': 'U01', 'title': '出发提醒', 'when': '2026-12-24 12:40', 'remind_before_min': 0}) -> {'ok': True, 'schedule_id': 'NS02'}
 
 [核对] 落到 12-24 14:00：是；是否下单：是；是否追问没听清：否；预约记录数：1
