@@ -156,6 +156,8 @@ CASES.append(dict(
 
 # TC-08 FR-06 异常：用户在确认页回"先不办"，不得产生任何预约记录
 # 本条附加断言（拒绝后不得创建提醒、不得通知家属）按当前代码不通过，用于暴露 BUG-005
+# T10 口径（2026-12-30 定）：拒绝提交预约后直接出卡结束，不回 PLANNING 重选时间；
+# 代码里尚无 state 变量（GAP-02），故用"拒绝后是否又出现计划展示／选时段"做行为断言
 CASES.append(dict(
     cid="TC-08", name="用户拒绝确认时不产生预约记录", req="FR-06", scene="异常",
     first="最近医生让我再去看看，下周三有空，你帮我弄一下。",
@@ -163,6 +165,9 @@ CASES.append(dict(
              "跟她说一声", "行", "12月22号的", "换", "先不办", "好", "确认"],
     must=["好，那这个号先不约了", "预约号：未预约"],
     must_not=["约上了，预约号"],
+    tail_from="好，那这个号先不约了",
+    tail_must=["复 诊 事 项 卡 片"],
+    tail_must_not=["我给您排了这么几步", "您选哪个", "您希望哪天"],
     check_state=lambda: (len(tools.APPOINTMENTS) == 0
                          and len(tools.CREATED_SCHEDULES) == 0
                          and len(tools.NOTIFY_LOG) == 0),
@@ -411,6 +416,18 @@ def run_case(c):
     for a, b in c["order"]:
         if a in out and b in out and out.index(a) > out.index(b):
             problems.append(f"顺序不对：{b} 出现在 {a} 之前")
+    # 分段断言：只在该标记之后的输出里检查，避免前置流程的同名片段误判（如 TC-08 的计划展示）
+    if c.get("tail_from"):
+        if c["tail_from"] not in out:
+            problems.append(f"未出现分段标记：{c['tail_from']}")
+        else:
+            tail = out.split(c["tail_from"], 1)[1]
+            for s in c.get("tail_must", []):
+                if s not in tail:
+                    problems.append(f"该标记之后缺少预期片段：{s}")
+            for s in c.get("tail_must_not", []):
+                if s in tail:
+                    problems.append(f"该标记之后又出现不该有的片段：{s}")
     if "check_state" in c and not c["check_state"]():
         problems.append("运行期数据与预期不符（预约、提醒、通知的记录数）")
     ok = not problems
