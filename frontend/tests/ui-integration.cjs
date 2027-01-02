@@ -32,7 +32,7 @@ const path = require('node:path')
     for (const text of ['市第一人民医院','心血管内科','下周三','可以换日子','不用','不用告诉','行']) result = await answer(text,result)
     assert.ok(result.options.length > 0, '应提供可选的预约时段')
     if (result.options.length > 2) {
-      await page.getByRole('button',{name:'查看更多选择'}).click()
+      await page.getByRole('button',{name:`还有 ${result.options.length - 2} 个选项`}).click()
       assert.equal(await page.getByRole('button',{name:result.options[2],exact:true}).count(),1)
       await page.getByRole('button',{name:'返回前面选择'}).click()
     }

@@ -38,6 +38,10 @@ const cardFields = computed(() => {
 async function submit(text = input.value) {
   const value = text.trim()
   if (!value || locked.value) return
+  if (stalePlan.value && /^(确认|确定|好|好的|可以|行|对|是|同意|先不办|不办|取消)[。！!\s]*$/.test(value)) {
+    error.value = '原计划已过期，请先重新说明您想预约的时间，不要直接确认或拒绝旧计划。'
+    return
+  }
   const token = current.value?.need_confirmation ? current.value.confirmation_id : null
   messages.value.push({ id: id++, role: 'user', text: maskSensitive(value) })
   input.value = ''
@@ -56,7 +60,7 @@ async function submit(text = input.value) {
       if (current.value) current.value = { ...current.value, need_confirmation: false, confirmation_id: null, options: [] }
       optionPage.value = 0
       stalePlan.value = true
-      error.value += ' 原计划可能已过期，请输入您的新安排并重新核对。'
+      error.value += ' 原计划可能已过期，请重新说明您想预约的时间，不要直接确认旧计划。'
     } else if (e.status === 404 && e.code === 'SESSION_NOT_FOUND') {
       uncertain.value = true
       error.value += ' 请先核对已办事项，再重新开始。'
@@ -112,7 +116,7 @@ function reset() {
         </div>
         <div v-if="current?.need_confirmation" class="confirmation" role="region" aria-label="等待您的确认"><strong>请仔细核对上面的内容</strong><p>每项操作都需要您单独决定。请回复“确认”，或输入您的想法。</p></div>
         <div v-if="error" class="error" role="alert"><strong>{{ stalePlan ? '请重新核对' : '暂时无法继续' }}</strong><p>{{ error }}</p></div>
-        <div v-if="options.length && !locked" class="options" aria-label="快捷回答"><button v-for="option in options" :key="option" type="button" class="option" @click="submit(option)">{{ maskSensitive(option) }}</button><button v-if="allOptions.length > 2" type="button" class="option" @click="optionPage = optionPage === 0 ? 1 : 0">{{ optionPage === 0 ? '查看更多选择' : '返回前面选择' }}</button></div>
+        <div v-if="options.length && !locked" class="options" aria-label="快捷回答"><button v-for="option in options" :key="option" type="button" class="option" @click="submit(option)">{{ maskSensitive(option) }}</button><button v-if="allOptions.length > 2" type="button" class="option" @click="optionPage = optionPage === 0 ? 1 : 0">{{ optionPage === 0 ? '还有 ' + (allOptions.length - 2) + ' 个选项' : '返回前面选择' }}</button></div>
         <form class="composer" @submit.prevent="submit()"><label for="message">请输入您的回答</label><textarea id="message" ref="inputRef" v-model="input" :disabled="locked" rows="2" placeholder="例如：我想安排复诊"></textarea><div class="actions"><button class="secondary" type="button" :disabled="locked" @click="simulateVoice">模拟语音输入</button><button class="primary" type="submit" :disabled="locked || !input.trim()">发送</button></div><p class="help">模拟语音会填入示例文字，您可以修改后再发送。</p></form>
       </section>
       <aside class="side" aria-label="办理进度与结果">
