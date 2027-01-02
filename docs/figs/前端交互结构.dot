@@ -1,0 +1,16 @@
+digraph interface {
+  graph [rankdir=LR, bgcolor="white", dpi=180, pad=.2, nodesep=.5, ranksep=.75];
+  node [shape=box, style="rounded,filled", fillcolor="#edf4f0", color="#285e50", fontname="Noto Sans CJK SC", fontsize=15, margin=.18];
+  edge [fontname="Noto Sans CJK SC", fontsize=11, color="#415c54"];
+  user [label="用户"];
+  input [label="对话输入\n文字 / 快捷回答 / 模拟语音"];
+  api [label="POST /api/chat\n会话与确认标识"];
+  response [label="响应数据\nreply / plan / card"];
+  plan [label="计划与确认提示"];
+  card [label="事项卡片\n支持字号放大"];
+  user -> input [label="输入"];
+  input -> api [label="提交原话"];
+  api -> response [label="返回"];
+  response -> plan;
+  response -> card;
+}
