@@ -2,7 +2,7 @@
 
 ## 范围与环境
 
-- 验证对象：`backend/api.py`（分支 `feature/agent-api`，含 `f8ff58f` 的 HTTP 路由与 `confirmation_id` 绑定校验），对应《接口约定》v0.3 第六节「联调验收」四项。
+- 验证对象：`backend/api.py`（分支 `feature/agent-api`：`f8ff58f` 的 HTTP 路由与 `confirmation_id` 绑定校验＋`23a2a13` 的 NFT-08 日志字段与确认页否定口径），对应《接口约定》v0.3 第六节「联调验收」四项。
 - 方式：脚本 `tests/acceptance_http.py` 在进程内起 `ThreadingHTTPServer`（`127.0.0.1` 随机端口），用 `urllib` 发真实 `POST /api/chat`；服务与脚本同进程只为直接核对 `tools.APPOINTMENTS` / `CREATED_SCHEDULES` / `NOTIFY_LOG` 的写入条数（每个场景开始前清零这三个模拟列表）。
 - 运行日期：**2027-01-01（周五）**。医院、号源、预约、提醒、通知均为 `tools.py` 模拟数据，**不是真实医院预约**。
 - 日期按当天推算：`下周三` = 2027-01-06（周三，模拟号源无号）→ 备选 `1月5号`（周二 09:00）、`1月7号`（周四 14:00）、`1月8号`（周五 10:00）；设备选日期时连带该日首个时段一起选定（`_handle_no_slot` 的 `flat` 只带 `slots[0]`），所以选完备选日直接进提交预约确认页。
@@ -47,10 +47,19 @@ POST http://127.0.0.1:53933/api/chat（进程内 ThreadingHTTPServer，真实 HT
 
 **4. 两个会话互不串话。** 并发两会话：A=`S004`（市第一人民医院／心血管内科），B=`S005`（协和医院／内分泌科），交错补全 4 轮后两者都只问「您想哪天去？」。A 走到提交预约确认页拿 `C01`；B 接受计划后查号的回复是「我先查一下**协和医院内分泌科**的号…」，不含「市第一人民医院」「心血管内科」。把 A 的 `C01` 用到 B 上 → 409；B 随后乱答「1月1号」不影响 A，A 用自己的 `C01` 确认 → 200、`session_id=A`、`state=CONFIRMING`，写入计数 `1/0/0`（只有 A 的一条预约）。
 
+## 2027-01-02 复跑与 NFR-08 日志验证（`23a2a13`）
+
+同一脚本在 `23a2a13` 上重跑：仍 **4/4 PASS、53 次 POST**；场景 4 增加了日志侧断言并写进 `[PASS]` 行——两条会话交错的 12 条 `TRACE_LOG` 按 `session_id` 分属 A（8 条）／B（4 条），`seq` 1～12 连续，每条 `user_text` 非空、`cost_ms` 为数值。
+
+- `python tests/run_nft.py` → **NFT-01／02／08／09 四项全部达标**（NFT-08 六字段齐全：`tool`、`params`、`result`、`cost_ms`、`user_text`、`session_id`，另有 `seq` 序号；11 条记录）。
+- `python backend/api.py selftest` → 12 场景全过；`sc_cancel_at_confirm` 按 01-02 口径改为「确认页说“不办了”→ T10 出卡（预约号未预约）、记 T10 不记 T19」（确认页上的否定词一律按拒绝本项处理，整体取消只在非确认页生效）。
+- `python tests/run_tc.py` → 20/20 通过；`python backend/main.py demo` 跑通。
+- `tests/artifacts/` 是测试侧（D）跟踪的产物，本次重跑改动已还原、未随分支提交；`NFT-08.txt` 的“达标”结论以运行 `run_nft.py` 的实际输出为准（由测试分支统一更新）。本脚本未覆盖确认页“不办了”一句，该句在 `api.py selftest` 的 `sc_cancel_at_confirm` 里验证。
+
 ## 同日回归
 
 - `python backend/api.py selftest` → 12 场景全部通过（含 `sc_http` 真起服务冒烟 200/409/422/404）。
-- `python tests/run_tc.py` → 20/20 通过；`python tests/run_nft.py` → NFT-01/02/09 达标，NFT-08 仍不达标（缺 `cost_ms`、`user_text`、`session_id`，排期 01-02）。
+- `python tests/run_tc.py` → 20/20 通过；`python tests/run_nft.py` → NFT-01/02/09 达标，NFT-08 仍不达标（缺 `cost_ms`、`user_text`、`session_id`，排期 01-02；01-02 已补齐，见上一节）。
 
 ## 未覆盖与边界
 
