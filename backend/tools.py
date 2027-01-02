@@ -137,10 +137,92 @@ def appointment_book(user_id, slot_id, fail=None):
             result = {"ok": True, "appoint_id": a["appoint_id"], "dup": True}
             _log("appointment_book", params, result)
             return result
-    appoint_id = f"AP{len(APPOINTMENTS) + 1:03d}"
+    appoint_id = _next_appoint_id()
     APPOINTMENTS.append({"appoint_id": appoint_id, "user_id": user_id, "slot_id": slot_id})
     result = {"ok": True, "appoint_id": appoint_id, "dup": False}
     _log("appointment_book", params, result)
+    return result
+
+
+def _next_appoint_id():
+    """预约号取当前未占用的最小序号：取消预约会腾出旧号，避免与现存记录撞号。"""
+    n = len(APPOINTMENTS) + 1
+    used = {a["appoint_id"] for a in APPOINTMENTS}
+    while f"AP{n:03d}" in used:
+        n += 1
+    return f"AP{n:03d}"
+
+
+def _drop_reminders(user_id):
+    """取消或改约时，连带清掉该用户已建的复诊提醒与出发提醒（避免“没预约却有提醒”的脏数据）。"""
+    removed = []
+    for s in list(CREATED_SCHEDULES):
+        if s["user_id"] == user_id and s["title"] in ("复诊提醒", "出发提醒"):
+            CREATED_SCHEDULES.remove(s)
+            removed.append(s["schedule_id"])
+    return removed
+
+
+def appointment_cancel(user_id, appoint_id, fail=None):
+    """预约取消工具：须在用户确认后调用；同一条预约的提醒一并删除。"""
+    params = {"user_id": user_id, "appoint_id": appoint_id}
+    if fail == "timeout":
+        result = {"ok": False, "error": "TIMEOUT", "msg": "预约接口响应超时"}
+        _log("appointment_cancel", params, result)
+        return result
+    target = None
+    for a in APPOINTMENTS:
+        if a["appoint_id"] == appoint_id and a["user_id"] == user_id:
+            target = a
+            break
+    if target is None:
+        result = {"ok": False, "error": "NO_APPOINTMENT", "msg": "没有找到这条预约，可能已经取消"}
+        _log("appointment_cancel", params, result)
+        return result
+    APPOINTMENTS.remove(target)
+    removed = _drop_reminders(user_id)
+    result = {"ok": True, "appoint_id": appoint_id, "slot_id": target["slot_id"],
+              "removed_schedules": removed}
+    _log("appointment_cancel", params, result)
+    return result
+
+
+def appointment_change(user_id, appoint_id, new_slot_id, fail=None):
+    """预约改期工具：须在用户确认后调用。
+
+    原子性：先确认新时段可用、再改旧记录；新时段被占则原预约保持不动，
+    不会出现“旧的作废了、新的没占到”。原提醒时间随新时段失效，由调用方重新确认后重建。
+    """
+    params = {"user_id": user_id, "appoint_id": appoint_id, "new_slot_id": new_slot_id}
+    if fail == "taken":
+        result = {"ok": False, "error": "SLOT_TAKEN", "msg": "该时段刚被他人约满"}
+        _log("appointment_change", params, result)
+        return result
+    target = None
+    for a in APPOINTMENTS:
+        if a["appoint_id"] == appoint_id and a["user_id"] == user_id:
+            target = a
+            break
+    if target is None:
+        result = {"ok": False, "error": "NO_APPOINTMENT", "msg": "没有找到这条预约，可能已经取消"}
+        _log("appointment_change", params, result)
+        return result
+    if target["slot_id"] == new_slot_id:
+        result = {"ok": True, "appoint_id": appoint_id, "old_slot_id": target["slot_id"],
+                  "new_slot_id": new_slot_id, "unchanged": True, "removed_schedules": []}
+        _log("appointment_change", params, result)
+        return result
+    for a in APPOINTMENTS:
+        if a["slot_id"] == new_slot_id and a is not target:
+            result = {"ok": False, "error": "SLOT_TAKEN", "msg": "这个时间已经有人约了，换一个"}
+            _log("appointment_change", params, result)
+            return result
+    old_slot_id = target["slot_id"]
+    target["slot_id"] = new_slot_id
+    removed = _drop_reminders(user_id)
+    result = {"ok": True, "appoint_id": appoint_id, "old_slot_id": old_slot_id,
+              "new_slot_id": new_slot_id, "unchanged": False, "removed_schedules": removed}
+    _log("appointment_change", params, result)
     return result
 
 
