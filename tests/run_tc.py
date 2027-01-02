@@ -328,10 +328,10 @@ CASES.append(dict(
     first="下周四去市第一人民医院心内科复诊，可以换日子",
     answers=["不用陪", "不用告诉", "行", "14点", "换",
              "不知道选哪天", "随便吧", "确认", "先不办"],
-    must=["那天没有可预约的时段了"],
+    must=["和这个号撞上了"],
     must_any=[["先不约了", "这次先不约", "不约了"]],
     must_not=["约上了，预约号", "复 诊 事 项 卡 片", "预约号：AP"],
-    order=[("那天没有可预约的时段了", "先不约了")],
+    order=[("和这个号撞上了", "先不约了")],
     check_state=lambda: (len(tools.APPOINTMENTS) == 0
                          and len(tools.CREATED_SCHEDULES) == 0
                          and len(tools.NOTIFY_LOG) == 0),
@@ -340,8 +340,9 @@ CASES.append(dict(
 # TC-23 FR-05 正常：备选日期列表下三种口语写法都要落到 2026-12-24 14:00
 # BUG-006 修复（PR #10）新增 `_match_date_choice()`，认 2026-12-24／12月24号／24号 三种写法；
 # 本条按 TC-08a 的写法逐种各跑一遍完整办理，三种写法都必须选中同一天同一个号
-# 编号说明：本条原拟 TC-21，与 docs/01-需求规格说明.md 1.4 里已占用的 TC-21（取消已提交预约）
-# 以及 TC-22／TC-22a（改约、改约撞号）撞号，测试侧让号改为 TC-23，01、附录A、接口约定的编号不动
+# 编号说明：本条原拟 TC-21，与 docs/01-需求规格说明.md 1.3 节 FR-04 计划调整验收条件表里已占用的
+# TC-21（取消已提交预约）以及 TC-22／TC-22a（改约、改约撞号）撞号，测试侧让号改为 TC-23，
+# 01、附录A、接口约定的编号不动
 CASES.append(dict(
     cid="TC-23", name="备选日期三种写法均能识别", req="FR-05、BR-03", scene="正常",
     first="下周三去市第一人民医院心内科复诊，可以换日子",
@@ -402,7 +403,7 @@ def run_case(c):
             out, ag = run(c["first"], answers)
             landed = "时间是2026-12-24 14:00" in out
             booked = "约上了，预约号" in out
-            unclear = "没听清" in out
+            unclear = "没听明白您想选哪一天" in out
             parts.append(
                 f"—— 备选日期回答「{ph}」——\n{out}"
                 f"\n[核对] 落到 12-24 14:00：{'是' if landed else '否'}；"
