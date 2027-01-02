@@ -99,11 +99,14 @@ class Agent:
         self.plan_skipped = set()
         self.result = {}
         self.aborted = False
+        # 会话标识：命令行版默认 "CLI"；api.py 的 Session 建好 Agent 后改成自己的 sid
+        self.session_id = "CLI"
 
     # ---------- 一、理解 ----------
 
     def understand(self, text):
         """从一句话里抽取槽位。规则解析为主，接大模型则优先用大模型结果。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=text)
         filled = {}
 
         hs = tools.match_hospital(text)
@@ -193,6 +196,7 @@ class Agent:
 
     def fill(self, question, answer):
         """把用户对某个问题的回答落到对应槽位上。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=answer)
         a = answer
         if "医院" in question:
             hs = tools.match_hospital(a)
@@ -242,6 +246,7 @@ class Agent:
 
     def adjust_plan(self, text):
         """识别"不用提醒""别通知"这类改计划的说法。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=text)
         changed = False
         if any(w in text for w in ["不用提醒", "别提醒", "不提醒"]):
             self.plan_skipped.add("创建提醒（需确认）")
@@ -547,6 +552,7 @@ class Agent:
             self.say(f"  · {ln}")
         for _ in range(2):
             ans = self.confirm("确认办吗？回“确认”或者“先不办”：")
+            tools.set_trace_context(session_id=self.session_id, user_text=ans)
             verdict = _judge_confirm(ans)
             if verdict is not None:
                 return verdict

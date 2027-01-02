@@ -262,7 +262,21 @@ def scenario_two_sessions(cli):
     st, ra2 = cli.chat(sa, "确认", ca)
     assert st == 200 and ra2["session_id"] == sa and ra2["state"] == "CONFIRMING", ra2
     assert _snapshot() == (1, 0, 0), _snapshot()
-    return f"A={sa}（市一院/心内科），B={sb}（协和/内分泌）；交错 4 轮不串槽位，A 的 {ca} 在 B 上回 409"
+
+    # 日志侧（NFR-08）：两条会话的调用各记各的 session_id，seq 连续，user_text 非空，cost_ms 为数值
+    logs = tools.TRACE_LOG
+    assert logs and [r["seq"] for r in logs] == list(range(1, len(logs) + 1)), [(r["seq"], r["tool"]) for r in logs]
+    assert {r["session_id"] for r in logs} == {sa, sb}, sorted({str(r["session_id"]) for r in logs})
+    assert any(r["session_id"] == sa and r["tool"] == "appointment_search" for r in logs), logs
+    assert any(r["session_id"] == sb and r["tool"] == "appointment_search" for r in logs), logs
+    for r in logs:
+        assert r["user_text"] and r["cost_ms"] is not None and r["cost_ms"] >= 0, r
+        assert r["tool"] in ("appointment_search", "schedule_query", "profile_get", "docs_check",
+                             "travel_plan", "appointment_book", "schedule_create", "notify_family"), r["tool"]
+    a_logs = [r for r in logs if r["session_id"] == sa]
+    b_logs = [r for r in logs if r["session_id"] == sb]
+    return (f"A={sa}（市一院/心内科），B={sb}（协和/内分泌）；交错 4 轮不串槽位，A 的 {ca} 在 B 上回 409；"
+            f"日志 {len(logs)} 条按 session_id 分开（A {len(a_logs)} 条 / B {len(b_logs)} 条），seq 1~{len(logs)} 连续")
 
 
 def main():

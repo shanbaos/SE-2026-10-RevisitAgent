@@ -87,7 +87,8 @@ _TRANSITION_FROM = {
 # Agent._do_confirm 的标题（agent.py 步骤 6～8）→ 操作标识，用区分 T09（单项拒绝）与 T10（拒绝提交预约）
 _CONFIRM_OP = {"马上要办的事": "book", "要建两个提醒": "remind", "要发消息给家里人": "notify"}
 
-# T19 整体取消：只认明确的“不办了/取消整个办理”，不能由“不想通知家属”推出来（硬约束 4）
+# T19 整体取消：只认明确的“不办了/取消整个办理”，不能由“不想通知家属”推出来（硬约束 4）；
+# 只在非确认页生效，确认页上的否定词按拒绝本项处理（见 Session.handle）
 _CANCEL_WORDS = ("不办了", "不约了", "不做了", "不想办了", "不想约了", "不弄了",
                  "取消整个", "整个取消", "全都取消", "全部取消", "取消办理",
                  "取消这次", "取消本次", "取消预约")
@@ -195,7 +196,9 @@ class Session:
         self._cid_seq = 0
         self._t20 = False
         self._thread = None
+        self._last_user_text = ""   # 最近一条用户原话：换新工作线程时补设追踪上下文（NFR-08）
         self.agent = _ApiAgent(say=self._say, ask=self._ask, confirm=self._confirm)
+        self.agent.session_id = self.sid
 
     # ---------- 状态迁移记账 ----------
 
@@ -241,6 +244,7 @@ class Session:
         ans = self.answers.get()
         if ans is _CLOSED:
             raise _Closed()
+        tools.set_trace_context(session_id=self.sid, user_text=ans)
         return ans
 
     def _new_cid(self):
@@ -301,6 +305,7 @@ class Session:
 
     def start(self, first_text):
         """首条消息建立会话（T01）。紧急症状直接 T02，不建单、不预约。"""
+        self._last_user_text = first_text
         self._transition("T01", COLLECTING, note="收到首条消息，建立会话；不生成计划")
         self._record("user", first_text)
         if self.agent.check_boundary(first_text) == "emergency":
@@ -316,9 +321,12 @@ class Session:
         return self._response()
 
     def handle(self, message, confirmation_id=None):
-        """推进一轮：每轮先判紧急（T02）与整体取消（T19），再交给当前挂起的问题。
+        """推进一轮：每轮先判紧急（T02），再判整体取消（T19，仅非确认页），最后交给当前挂起的问题。
 
         返回固定八字段的响应字典（《接口约定》第二节）。
+        确认页上（CONFIRMING 且挂起的是确认项）的否定说法一律按“拒绝本项”处理（提交预约→T10 出卡，
+        其余→T09 跳过），不触发 T19：确认页只回答“做不做这一项”，整体取消请在非确认页说。口径与
+        `Agent._do_confirm` 一致（12-30 定 T10 口径后的补充，A 评审 01-02 提出、B 定为方案一）。
         confirmation_id 与当前待确认项绑定：回传的标识不等于当前挂起确认页的标识
         （已用过、参数改了作废、乱填），抛 StaleConfirmation（HTTP 层回 409）。
         未带标识（None）时照常判定，兼容命令行/自测直接调用。
@@ -326,16 +334,18 @@ class Session:
         if self.state in TERMINAL:
             raise SessionNotFound(self.sid)
         message = (message or "").strip()
+        self._last_user_text = message
         kind = self.agent.check_boundary(message)
         if kind == "emergency":
             self._record("user", message)
             return self._interrupt("T02")
-        if _is_cancel(message):
-            self._record("user", message)
-            return self._interrupt("T19")
         with self.cond:
             pending = self.pending
             state = self.state
+        at_confirm = (state == CONFIRMING and pending is not None and pending.get("kind") == "confirm")
+        if _is_cancel(message) and not at_confirm:
+            self._record("user", message)
+            return self._interrupt("T19")
         if confirmation_id is not None:
             current = (pending.get("confirmation_id")
                        if pending and pending.get("kind") == "confirm" and state == CONFIRMING else None)
@@ -386,7 +396,10 @@ class Session:
     # ---------- 中断：T02 / T19 / T11 ----------
 
     def _interrupt(self, tcode):
-        """紧急中断或整体取消：挂起的确认作废，工作线程展开退出，不执行任何后续写操作。"""
+        """紧急中断或整体取消：挂起的确认作废，工作线程展开退出，不再进入下一次写操作。
+
+        只在挂起点生效：若工作线程已进入某个工具函数内部，该次写操作仍会完成（2.2.3 已记的已知限制）。
+        """
         with self.cond:
             if self.state in TERMINAL:
                 return self._response()
@@ -504,6 +517,7 @@ class Session:
 
     def _run_worker(self, first_text, resume):
         ag = self.agent
+        tools.set_trace_context(session_id=self.sid, user_text=self._last_user_text)
         try:
             if resume:
                 self._plan_loop(ag)
@@ -1010,14 +1024,19 @@ def _selftest():
         finish(s)
 
     def sc_cancel_at_confirm():
-        """T19：确认页上用户说“不办了”→ 整体取消（不是单项拒绝），挂起的写操作作废。"""
+        """确认页上的“不办了”按拒绝提交预约处理（T10）：出卡、三步已跳过，不触发 T19。"""
         s, r = go_book_confirm()
         r = s.handle("不办了")
-        expect(r["state"] == CANCELLED and "不办了" in r["reply"], f"确认页整体取消应在 CANCELLED：{r['state']} {r['reply'][:40]}")
-        expect(r["need_confirmation"] is False and r["confirmation_id"] is None and r["options"] == [], "取消后挂起确认应作废")
-        expect(r["card"] is None, "整体取消不出卡片")
-        expect(len(tools.APPOINTMENTS) == 0 and len(tools.CREATED_SCHEDULES) == 0 and len(tools.NOTIFY_LOG) == 0, "整体取消不得执行挂起的写操作")
-        expect("T19" in s.codes() and "T12" not in s.codes(), f"应记 T19 且不得记 T12：{s.codes()}")
+        expect(r["state"] == COMPLETED, f"确认页“不办了”应走 T10 到 COMPLETED：{r['state']}")
+        expect(r["need_confirmation"] is False and r["confirmation_id"] is None and r["options"] == [],
+               "出卡后挂起确认应作废")
+        expect(r["card"] is not None and r["card"]["appoint_id"] is None, "拒绝提交预约要出卡片（预约号未预约）")
+        expect(r["card"]["remind"] == "用户已取消" and r["card"]["notify_status"] == "未发送",
+               "卡片应如实标注提醒/通知已跳过")
+        expect(len(tools.APPOINTMENTS) == 0 and len(tools.CREATED_SCHEDULES) == 0 and len(tools.NOTIFY_LOG) == 0,
+               "拒绝提交预约不得执行任何写操作")
+        expect("T10" in s.codes() and "T19" not in s.codes() and "T12" not in s.codes(),
+               f"应记 T10，不得记 T19/T12：{s.codes()}")
         finish(s)
 
     def sc_cid():
@@ -1183,7 +1202,7 @@ def _selftest():
         ("拒绝提交预约不产生写记录（T10）", sc_reject_book),
         ("确认页上紧急中断，挂起确认作废（T02）", sc_emergency_in_confirm),
         ("CHECKING 阶段整体取消（T19）", sc_cancel),
-        ("确认页整体取消“不办了”（T19）", sc_cancel_at_confirm),
+        ("确认页说“不办了”按拒绝提交预约走（T10，不记 T19）", sc_cancel_at_confirm),
         ("确认页要求换时间，回 PLANNING 重走 CHECKING（T11）", sc_t11),
         ("confirmation_id 绑定校验：复用/乱填/改参数作废回 409（StaleConfirmation）", sc_cid),
         ("预约明确失败后重试一次成功并走完后续（T15/T17）", sc_t15_t17),
