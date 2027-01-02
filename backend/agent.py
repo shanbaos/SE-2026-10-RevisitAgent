@@ -99,11 +99,14 @@ class Agent:
         self.plan_skipped = set()
         self.result = {}
         self.aborted = False
+        # 会话标识：命令行版默认 "CLI"；api.py 的 Session 建好 Agent 后改成自己的 sid
+        self.session_id = "CLI"
 
     # ---------- 一、理解 ----------
 
     def understand(self, text):
         """从一句话里抽取槽位。规则解析为主，接大模型则优先用大模型结果。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=text)
         filled = {}
 
         hs = tools.match_hospital(text)
@@ -193,6 +196,7 @@ class Agent:
 
     def fill(self, question, answer):
         """把用户对某个问题的回答落到对应槽位上。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=answer)
         a = answer
         if "医院" in question:
             hs = tools.match_hospital(a)
@@ -242,6 +246,7 @@ class Agent:
 
     def adjust_plan(self, text):
         """识别"不用提醒""别通知"这类改计划的说法。"""
+        tools.set_trace_context(session_id=self.session_id, user_text=text)
         changed = False
         if any(w in text for w in ["不用提醒", "别提醒", "不提醒"]):
             self.plan_skipped.add("创建提醒（需确认）")
@@ -319,6 +324,8 @@ class Agent:
         )
         if tp["ok"]:
             self.result["depart_time"] = tp["depart_time"]
+            self.result["transport"] = "公交"            # 事项卡片字段（docs/02 2.4.2）
+            self.result["duration_min"] = tp["duration_min"]
             self.say(f"路上大概{tp['duration_min']}分钟，留{tp['reserve_min']}分钟候诊，"
                      f"建议您{tp['depart_time'][-5:]}出门。")
         else:
@@ -353,7 +360,13 @@ class Agent:
             self.say(f"预约没成功（{br['msg']}），要不要换一个时间？")
             self.step_status["提交预约（需确认）"] = "失败"
             return
+        self._after_booking(chosen)
 
+    def _after_booking(self, chosen):
+        """步骤 7～9：创建提醒、通知家属、生成事项卡片（chosen 含 date、start、slot_id）。
+
+        预约成功（含 api.py 里失败重试成功、T16 查证确认已写入）后从这里继续。
+        """
         # 步骤7：提醒（时刻跟着预约时间与出发时间走，BUG-002）
         if "创建提醒（需确认）" not in self.plan_skipped:
             prev_day = (date.fromisoformat(chosen["date"]) - timedelta(days=1)).isoformat()
@@ -539,6 +552,7 @@ class Agent:
             self.say(f"  · {ln}")
         for _ in range(2):
             ans = self.confirm("确认办吗？回“确认”或者“先不办”：")
+            tools.set_trace_context(session_id=self.session_id, user_text=ans)
             verdict = _judge_confirm(ans)
             if verdict is not None:
                 return verdict
