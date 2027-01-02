@@ -12,14 +12,14 @@
 | FR-02 信息补全 | 1.3 / UC-02 | 2.2 功能模块设计 | `agent.py` `next_question()`、`fill()` | TC-02、TC-03 | 通过 | `tests/artifacts/TC-02.txt`、`TC-03.txt` |
 | FR-03 计划生成 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `show_plan()` | TC-04 | 通过 | `tests/artifacts/TC-04.txt` |
 | FR-04 计划调整 | 1.3 / UC-03 | 2.2 功能模块设计 | `agent.py` `adjust_plan()`（跳过）；`tools.py` `appointment_cancel()`／`appointment_change()`（取消、改约） | TC-04、TC-21、TC-22、TC-22a（TC-21／22／22a 待 D 补） | 待核验 | `tests/artifacts/TC-04.txt`；工具层自测 `tests/smoke_change_cancel.py` |
-| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05、TC-19 | 正常路径通过；异常识别分支原有 BUG-006，TC-19 为对应回归用例 | `tests/artifacts/TC-05.txt`、`tests/artifacts/TC-19.txt` |
+| FR-05 号源查询 | 1.3 / UC-04 | 2.4 接口设计（工具契约） | `tools.appointment_search()` | TC-05、TC-19、TC-23 | 正常路径通过；异常识别分支原有 BUG-006，TC-19 为对应回归用例；备选日期的三种口语写法（2026-12-24／12月24号／24号）均正确匹配，由 TC-23 覆盖 | `tests/artifacts/TC-05.txt`、`tests/artifacts/TC-19.txt`、`tests/artifacts/TC-23.txt` |
 | FR-06 预约提交 | 1.3 / UC-07 | 2.4 接口设计 | `tools.appointment_book()` | TC-07、TC-08、TC-08a | 通过（BUG-001、BUG-005 已由 PR #4 修复，两条用例回归通过） | `tests/artifacts/TC-07.txt`、`TC-08.txt`、`TC-08a.txt` |
 | FR-07 材料清单 | 1.3 / UC-03 | 2.2 功能模块设计 | `tools.docs_check()` | TC-11、TC-12 | 通过（正常路径 TC-11、异常分支 TC-12 均通过；BUG-007 已于 PR #10 修复，TC-12 转为回归用例） | `tests/artifacts/TC-11.txt`、`TC-12.txt` |
-| FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06 | 通过 | `tests/artifacts/TC-06.txt` |
+| FR-08 日程冲突检查 | 1.3 / UC-04 | 2.2 功能模块设计 | `agent.py` `_check_conflict()` | TC-06、TC-20 | 通过（正常冲突识别由 TC-06 覆盖；冲突改期后连续两次听不懂即放弃本次办理、不留预约与提醒，由 TC-20 覆盖） | `tests/artifacts/TC-06.txt`、`tests/artifacts/TC-20.txt` |
 | FR-09 出发时间测算 | 1.3 / UC-08 | 2.2 功能模块设计 | `tools.travel_plan()`、`_depart_hint()` | TC-13、TC-14 | 通过（正常路径算得 08:10；地址无法解析时提示并继续办理；卡片“出门”与出发提醒口径不一，见 3.7 观察项） | `tests/artifacts/TC-13.txt`、`TC-14.txt` |
 | FR-10 提醒创建 | 1.3 / UC-08 | 2.4 接口设计 | `tools.schedule_create()` | TC-09 | 通过（BUG-002 已由 PR #4 修复，回归通过） | `tests/artifacts/TC-09.txt` |
 | FR-11 家属通知 | 1.3 / UC-09 | 2.4 接口设计 | `tools.notify_family()` | TC-15、TC-16 | 通过（正常路径 TC-15、异常分支 TC-16 均通过；BUG-008 已于 PR #10 修复，TC-16 转为回归用例） | `tests/artifacts/TC-15.txt`、`TC-16.txt` |
-| FR-12 事项卡片 | 1.3 / UC-10 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-17、TC-18 | 通过（正常卡片七项齐全；提醒被拒、通知跳过时如实标注，不产生脏记录） | `tests/artifacts/TC-17.txt`、`TC-18.txt` |
+| FR-12 事项卡片 | 1.3 / UC-10 | 2.5 用户界面设计 | `agent.py` `_card()` | TC-17、TC-18 | 通过（卡片七行合并展示、八项信息齐全、十一字段全覆盖；提醒被拒、通知跳过时如实标注，不产生脏记录） | `tests/artifacts/TC-17.txt`、`TC-18.txt` |
 | FR-13 服务边界与紧急中断 | 1.3 / UC-06 | 2.6 安全与配置设计 | `agent.py` `check_boundary()` | TC-10 | 通过 | `tests/artifacts/TC-10.txt` |
 
 ## 二、非功能需求追溯（NFR-01～NFR-10）
@@ -30,10 +30,10 @@
 | NFR-02 工具调用≤2秒 | 1.4 | 2.4 接口设计 | `tools.py` 各工具 | NFT-02 | 通过（`travel_plan` 最大 85.51 ms） | `tests/artifacts/NFT-02.txt` |
 | NFR-03 模拟语音输入可用性 | 1.4 | 2.5 用户界面设计 | `frontend/`（待建） | NFT-03 | 待核验（依赖前端，未执行） | 待补 |
 | NFR-04 正文≥24pt、标题≥32pt、对比度≥4.5:1 | 1.4 | 2.5 用户界面设计 | `frontend/` 样式表 | NFT-04 | 待核验（依赖前端，未执行） | 待补 |
-| NFR-05 单屏按钮≤3、一次一问 | 1.4 | 2.5 用户界面设计＋2.2 | `agent.py` 一次一问；界面按钮数 | NFT-05 | 待核验（依赖前端，未执行） | 待补 |
+| NFR-05 单屏按钮≤3、一次一问 | 1.4 | 2.5 用户界面设计＋2.2 | `agent.py` 一次一问；界面按钮数 | NFT-05 | 通过（agent 侧一次一问；前端主操作 2 个、同屏快捷文字链 2 条，均未超限） | PR #7 前端自测 `frontend/tests/ui-review.cjs` |
 | NFR-06 手机号脱敏 138****5678 | 1.4 | 2.6 安全与配置设计 | `agent.py` 卡片生成处 | NFT-06 | 待核验（依赖前端，未执行） | 待补 |
 | NFR-07 失败重试1次后降级 | 1.4 | 2.2 功能模块设计 | `tools.py` `fail` 参数＋调用侧降级 | NFT-07 | 部分异常分支已由 TC-12/14/16 覆盖（材料失败、地址解析失败、家属账号失败）；自动重试一次与超时类注入仍未实现 | 待补 |
-| NFR-08 调用可追溯、可重放 | 1.4 | 2.3 数据设计（ToolLog） | `tools.dump_trace()` | NFT-08 | 不通过（缺 `cost_ms`、`user_text`、`session_id` 三个字段） | `tests/artifacts/NFT-08.txt` |
+| NFR-08 调用可追溯、可重放 | 1.4 | 2.3 数据设计（ToolLog） | `tools.dump_trace()` | NFT-08 | 通过（`cost_ms`、`user_text`、`session_id` 由 PR #11 补齐，四项达标；待 #11 合入 `dev` 后按 `dev` 版复测） | `tests/artifacts/NFT-08.txt` |
 | NFR-09 预约幂等 | 1.4 | 2.3 数据设计 | `tools.appointment_book()` | NFT-09 | 通过（工具层，3 次提交仍为 1 条记录） | `tests/artifacts/NFT-09.txt` |
 | NFR-10 兼容 Chrome 与 Edge 近两版 | 1.4 | 2.5 用户界面设计 | `frontend/` | NFT-10 | 待核验（依赖前端，未执行） | 待补 |
 
@@ -74,3 +74,4 @@
 | 2026-12-30 | v0.9 | PR #10 合并后更新 FR-07、FR-11 为通过，并注明 TC-12、TC-16 转为回归用例 | 赵逸静（A） |
 | 2026-12-30 | v0.10 | FR-04 实现位置补 `appointment_cancel`／`appointment_change`，测试列补 TC-21（取消预约）、TC-22（改约）、TC-22a（改约撞号）；状态仍为待核验，待 D 补用例后再改 | 赵逸静（A） |
 | 2026-12-31 | v0.11 | 用例体系由6个扩为10个（新增UC-07提交复诊预约、UC-08创建复诊与出发提醒、UC-09通知家属、UC-10生成复诊事项卡片，由原UC-03、UC-05中抽出，FR-01至FR-13逐条各有归属）；来源列与反向索引同步，`01` 1.5节、1.8速查表、图1-1图注一并更新 | 赵逸静（A） |
+| 2027-01-02 | v0.12 | FR-05 补 TC-23、FR-08 补 TC-20 并按用例实际内容回填状态；FR-12 口径改为“七行合并展示、八项信息齐全、十一字段全覆盖”；NFR-08 由不通过改为通过（PR #11 已补齐 `cost_ms`／`user_text`／`session_id`，待合入 `dev` 后复测）；NFR-05 由待核验改为通过（前端主操作 2 个、同屏文字链 2 条） | 赵逸静（A） |
